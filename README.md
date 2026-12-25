@@ -47,6 +47,9 @@ export SARVAM_API_KEY=your-key
 export TTS_MODEL=a-sarvam-tts-model-that-supports-emotion-tags
 node scripts/render.mjs lines/control.json --dry-run   # shows the character count, sends nothing
 node scripts/render.mjs lines/control.json             # makes the clips
+node scripts/check.mjs control                         # checks the finished clips before anyone hears them
 ```
+
+`lines/final.json` names a speaker for every line, so each line is made in both emotions by two voices: 96 clips. Those need `CONFIRM=final` as well, so nobody makes them by accident. If a run stops, start it again and it continues. The older voice gets the lead sentence, and the newer one gets the same lead sentence plus an emotion tag, because only the newer one understands tags. The tests use a fake Sarvam, so they need `ffmpeg` but no key.
 
 The answer key is written to `private/`, which is never committed. The script does not print answers, so the person who runs it can still play.
