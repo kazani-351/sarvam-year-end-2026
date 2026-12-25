@@ -60,3 +60,16 @@ The 96 final clips are made anyway, with the same method, and nobody looks at th
 5. This needs at least 8 readers when the test closes. With fewer, the language model's readings in `final.json` are used and the results page says so: under 25% or over 75% is a lean.
 6. The source is chosen by the number of readers only, never by which one gives the better headline.
 7. Headline number, for each voice: on lines that lean, in the version where the voice goes against the words, how often listeners picked the voice's emotion. "Can't tell" counts as no.
+
+### Fallback headline, wording and a human round
+
+Added on 2026-12-25, after the reading link was sent out and before anyone looked at a reading or a score on the final lines. The reason is a simulation with made-up readers, not real answers: with 8 readers the 80% bar really means 7 of 8, so a line that 80% of people feel would pass only half the time.
+
+1. The 80% bar stays. We now aim for 10 counted readers. All counted readers at closing time are used, however many there are.
+2. If 8 or more lines lean, the headline number is the one in point 7 above.
+3. If fewer than 8 lines lean, the headline number is how far the answers moved with the voice, on all 24 lines: the share of answers that said happy when the voice was happy, minus the share that said happy when it was not. Both versions have the same words, so the pull of the words cancels out. The leaning lines are still shown as counts.
+4. The choice depends only on how many lines lean. Both numbers are shown on the page either way.
+5. Wording: "On N lines, readers agreed on the emotion. We asked the voice for the other one. Listeners followed the voice X of Y times." If the language model decided the lean, the page says that instead of "readers". The next sentence is always: "We don't know how often they would follow a person on these lines." The page also shows how many followed the words and how many could not tell. It never says that a voice failed or was at fault.
+6. The two voices are shown side by side, because they speak the same lines. A gap between them can come from the voice or from how it was prompted.
+
+**Human round, only if a recording arrives by 12 noon IST on Dec 27.** One Hindi speaker records the 6 old test lines in both emotions, with the same lead sentences. The clips get the same cut, trim and loudness. After clip 24, when all 24 answers are saved, a listener may play 6 more: 3 by the person and 3 by the new model, one version of each line, shared out evenly. Anyone who heard the old clips skips it. The result is always shown apart from the main numbers and changes none of them. It is one person's acting on different lines, and the page says so. With no recording by then, there is no human round.
