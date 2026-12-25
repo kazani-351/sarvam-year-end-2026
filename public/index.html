@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
 <title>Matlab Kya Tha?</title>
 <link rel="stylesheet" href="style.css">
 </head>
@@ -21,18 +22,22 @@
     <p id="words" class="line" lang="hi"></p>
     <button id="listen" class="main">Suno</button>
     <p class="ask">Kaise bola?</p>
-    <div class="choices">
+    <div id="choices" class="choices">
       <button data-pick="a"></button>
       <button data-pick="b"></button>
       <button data-pick="x" class="quiet">Pata nahi chala</button>
     </div>
+    <div id="told" hidden><p class="big"></p><button id="next">Aage</button></div>
   </section>
 
   <section id="end" hidden>
-    <p class="big">Ho gaya!</p>
-    <p>Tumhare jawab:</p>
-    <textarea id="code" readonly rows="3" aria-label="Tumhare jawab"></textarea>
-    <button id="copy" class="main">Copy karo</button>
+    <p class="big">Ho gaya. Shukriya!</p>
+    <p>Tumhare jawab save ho gaye.</p>
+  </section>
+
+  <section id="closed" hidden>
+    <p class="big">Khel band ho gaya hai.</p>
+    <p><a href="results.html">Results dekho</a></p>
   </section>
 
   <p id="msg" role="alert"></p>

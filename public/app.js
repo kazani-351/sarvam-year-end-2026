@@ -1,92 +1,150 @@
 const $ = (id) => document.getElementById(id);
-const set = new URLSearchParams(location.search).get('set') ?? 'control';
-const dir = `clips/${encodeURIComponent(set)}`;
-const store = `matlab:${set}`;
+const link = new URLSearchParams(location.search).get('l') ?? '';
+const STORE = 'matlab-game';
 const AHEAD = 3;
-
 const audio = new Audio();
 const loaded = new Map();
-let clips = [];
-let answers = {};
-try { answers = JSON.parse(localStorage.getItem(store)) ?? {}; } catch { /* start fresh */ }
+let state = { session: null, pending: [] };
+try { state = { ...state, ...JSON.parse(localStorage.getItem(STORE)) }; } catch { /* start fresh */ }
+const keep = () => { try { localStorage.setItem(STORE, JSON.stringify(state)); } catch { /* private mode: keep playing */ } };
 
-const next = () => clips.findIndex((c) => !answers[c.id]);
+let clips = [], pos = 0, sending = false, retry = 0, closed = false;
+
+async function api(path, body) {
+  const r = await fetch(`api/${path}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ session: state.session, ...body }) });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw Object.assign(Error(data.error ?? 'server'), { status: r.status });
+  return data;
+}
+// Says how far a player got. It never blocks the game.
+const step = (name, ms) => { if (state.session) navigator.sendBeacon('api/step', JSON.stringify({ session: state.session, step: name, pos, ms })); };
+
+// Answers wait on the phone until the server has them, then go in order.
+async function flush() {
+  if (sending || !state.pending.length) return null;
+  sending = true;
+  clearTimeout(retry);
+  let last = null;
+  try {
+    while (state.pending.length) {
+      last = await api('answer', state.pending[0]);
+      state.pending.shift();
+      keep();
+    }
+    $('msg').textContent = '';
+  } catch (e) {
+    last = null;
+    if (e.message === 'closed') { closed = true; state.pending = []; keep(); show(); } else if (e.status === 400 || e.status === 404 || e.status === 409) { state.pending = []; keep(); location.reload(); } else {
+      $('msg').textContent = 'Signal nahi hai. Jawab phone mein safe hai, khelte raho.';
+      retry = setTimeout(flush, 3000);
+    }
+  } finally { sending = false; }
+  return last;
+}
+addEventListener('online', flush);
+document.addEventListener('visibilitychange', () => { step(document.hidden ? 'leave' : 'back'); if (document.hidden) audio.pause(); else flush(); });
 
 // Whole clips are fetched early, so a weak signal in the middle of the game does not stop it.
 function load(clip) {
-  if (!loaded.has(clip.id)) {
-    const job = fetch(`${dir}/${clip.id}.m4a`).then((r) => {
+  if (!loaded.has(clip.file)) {
+    const job = fetch(clip.file).then((r) => {
       if (!r.ok) throw Error(r.status);
       return r.blob();
     }).then((b) => URL.createObjectURL(new Blob([b], { type: 'audio/mp4' }))); // Safari rejects the type some servers send
-    job.catch(() => loaded.delete(clip.id));
-    loaded.set(clip.id, job);
+    job.catch(() => loaded.delete(clip.file));
+    loaded.set(clip.file, job);
   }
-  return loaded.get(clip.id);
+  return loaded.get(clip.file);
 }
+const picks = () => document.querySelectorAll('[data-pick]');
 
 function show() {
-  const i = next();
-  const done = i === -1;
+  const done = pos >= clips.length;
   $('start').hidden = true;
-  $('play').hidden = done;
-  $('end').hidden = !done;
-  $('msg').textContent = '';
-  $('bar').value = done ? clips.length : i;
-  $('count').textContent = done ? '' : `${i + 1} / ${clips.length}`;
-  if (done) {
-    $('code').value = clips.map((c) => c.id + answers[c.id]).join(' ');
-    return;
-  }
-  const clip = clips[i];
+  $('play').hidden = done || closed;
+  $('end').hidden = !done || closed;
+  $('closed').hidden = !closed;
+  $('bar').value = pos;
+  $('count').textContent = done || closed ? '' : `${pos + 1} / ${clips.length}`;
+  if (done || closed) return;
+  const clip = clips[pos];
   $('words').textContent = clip.words;
   $('listen').textContent = 'Suno';
-  for (const b of document.querySelectorAll('[data-pick]')) {
-    if (clip.options[b.dataset.pick]) b.textContent = clip.options[b.dataset.pick];
+  $('told').hidden = true;
+  $('choices').hidden = false;
+  for (const b of picks()) {
+    if (clip[b.dataset.pick]) b.textContent = clip[b.dataset.pick];
     b.disabled = true;
   }
-  clips.slice(i, i + 1 + AHEAD).forEach((c) => load(c).catch(() => {}));
+  clips.slice(pos, pos + 1 + AHEAD).forEach((c) => load(c).catch(() => {}));
 }
 
 async function listen() {
-  const clip = clips[next()];
-  $('msg').textContent = '';
+  const at = pos, tapped = performance.now();
   try {
-    const url = await load(clip);
-    if (clip !== clips[next()]) return;
+    const url = await load(clips[at]);
+    if (at !== pos) return;
     if (audio.src !== url) audio.src = url;
     audio.currentTime = 0;
     await audio.play();
+    step('play', Math.round(performance.now() - tapped));
+    $('msg').textContent = '';
     $('listen').textContent = 'Phir se suno';
-    for (const b of document.querySelectorAll('[data-pick]')) b.disabled = false;
-  } catch {
-    $('msg').textContent = 'Clip nahi chali. Signal dekho aur phir se dabao.';
+    for (const b of picks()) b.disabled = false;
+  } catch (e) {
+    if (e.name === 'AbortError') return;
+    step('error');
+    // Some phones block sound when the clip was still loading at the tap. The second tap works.
+    $('msg').textContent = e.name === 'NotAllowedError' ? 'Ek baar aur dabao.' : 'Clip nahi chali. Signal dekho aur phir se dabao.';
   }
 }
 
-function pick(choice) {
+async function pick(choice) {
   audio.pause();
-  answers[clips[next()].id] = choice;
-  try { localStorage.setItem(store, JSON.stringify(answers)); } catch { /* private mode: keep playing */ }
+  for (const b of picks()) b.disabled = true;
+  const clip = clips[pos];
+  state.pending.push({ pos, choice });
+  keep();
+  const wait = flush();
+  const reply = await Promise.race([wait, new Promise((r) => setTimeout(r, 2500, null))]);
+  if (closed) return;
+  if (reply?.answer) {
+    $('told').firstElementChild.textContent = `${reply.answer === choice ? 'Sahi!' : 'Asal mein:'} ${clip[reply.answer]}`;
+    $('choices').hidden = true;
+    $('told').hidden = false;
+    $('next').focus();
+  } else forward();
+}
+function forward() {
+  pos++;
+  if (pos >= clips.length) step('end');
   show();
 }
 
-$('go').onclick = show;
+$('go').onclick = () => { step('start'); show(); };
 $('listen').onclick = listen;
-for (const b of document.querySelectorAll('[data-pick]')) b.onclick = () => pick(b.dataset.pick);
-$('copy').onclick = async () => {
-  $('code').select();
-  try { await navigator.clipboard.writeText($('code').value); $('copy').textContent = 'Copy ho gaya'; } catch { document.execCommand('copy'); }
-};
+$('next').onclick = forward;
+for (const b of picks()) b.onclick = () => pick(b.dataset.pick);
 
-$('go').disabled = true;
-try {
-  const r = await fetch(`${dir}/manifest.json`);
-  if (!r.ok) throw Error(r.status);
-  clips = await r.json();
-  $('bar').max = clips.length;
-  $('go').disabled = false;
-  if (Object.keys(answers).length) show();
-} catch {
-  $('msg').textContent = 'Game load nahi hua. Page dobara kholo.';
+async function open() {
+  $('go').disabled = true;
+  try {
+    const game = await api('session', { link });
+    if (game.session !== state.session) state = { session: game.session, pending: [] };
+    state.pending = state.pending.filter((p) => p.pos >= game.next);
+    keep();
+    clips = game.clips;
+    pos = game.next + state.pending.length;
+    $('bar').max = clips.length;
+    $('go').disabled = false;
+    $('msg').textContent = '';
+    step('open');
+    flush();
+    if (pos) show();
+  } catch (e) {
+    if (e.message === 'closed') { closed = true; show(); return; }
+    $('msg').textContent = 'Game load nahi hua. Dobara koshish ho rahi hai.';
+    setTimeout(open, 3000);
+  }
 }
+open();

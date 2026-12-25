@@ -1,0 +1,46 @@
+// Runs the game on this computer: static files from public/ and the same API code as the real site.
+// PORT=8791 GAME_SET=control ROUNDS=2 GATE=secret node scripts/dev.mjs
+// SAMPLE_PLAYERS=10 node scripts/dev.mjs shows the results page with made-up players.
+import { createServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { mkdirSync } from 'node:fs';
+import { extname, resolve, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import site from '../src/worker.js';
+import { openDb, loadSet, loadSample } from './local-db.mjs';
+
+const { PORT = '8791', GAME_SET = 'control', DB_FILE } = process.env;
+const root = fileURLToPath(new URL('../public', import.meta.url));
+const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.m4a': 'audio/mp4' };
+mkdirSync(new URL('../private', import.meta.url), { recursive: true });
+const { SAMPLE_PLAYERS } = process.env;
+const db = openDb(SAMPLE_PLAYERS ? ':memory:' : DB_FILE ?? fileURLToPath(new URL('../private/game.sqlite', import.meta.url)));
+let env = { ...process.env, OPEN: process.env.GATE ? '0' : '1', GAME_SET, DB: db };
+if (SAMPLE_PLAYERS) {
+  loadSample(db, { players: Number(SAMPLE_PLAYERS) });
+  env = { ...env, GAME_SET: 'sample', SAMPLE: '1', CLOSES_AT: '2026-01-01T00:00:00Z' };
+} else loadSet(db, GAME_SET);
+
+env.ASSETS = {
+  async fetch(request) {
+    const { pathname } = new URL(request.url);
+    const path = resolve(root, `.${decodeURIComponent(pathname === '/' ? '/index.html' : pathname)}`);
+    const type = types[extname(path)];
+    if (!path.startsWith(root + sep) || !type || request.method !== 'GET') return new Response('Not found', { status: 404 });
+    try { return new Response(await readFile(path), { headers: { 'content-type': type } }); } catch { return new Response('Not found', { status: 404 }); }
+  },
+};
+
+createServer(async (req, res) => {
+  try {
+    const chunks = [];
+    let size = 0;
+    for await (const c of req) { size += c.length; if (size > 4000) { res.writeHead(413).end(); return; } chunks.push(c); }
+    const r = await site.fetch(new Request(new URL(req.url, 'http://local'), { method: req.method, headers: { 'user-agent': req.headers['user-agent'] ?? '', cookie: req.headers.cookie ?? '' }, body: req.method === 'POST' ? Buffer.concat(chunks) : undefined }), env);
+    res.writeHead(r.status, Object.fromEntries(r.headers));
+    res.end(Buffer.from(await r.arrayBuffer()));
+  } catch (e) {
+    console.error(req.method, req.url.split('?')[0], e.message);
+    res.writeHead(500).end();
+  }
+}).listen(Number(PORT), '127.0.0.1', () => console.log(`Ready on http://127.0.0.1:${PORT}`));

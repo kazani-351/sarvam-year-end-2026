@@ -4,7 +4,18 @@ The words stay the same. Only the voice tells you what was meant.
 
 A blind listening game in Hindi, built for the Sarvam Year-End Hackathon 2026 (Beta Testers track). You read a line, hear it spoken, and guess whether the speaker was happy, angry or scared. It tests whether a text to speech voice can carry meaning, not only words.
 
-**Status: day 1.** The clip player and the clip maker work. The public game and the results page are not built yet.
+**Status: day 1.** The game, answer saving and results page work on a computer. The final 24 lines are not recorded yet, and the public game is not live yet.
+
+## First finding
+
+One listener, 12 test clips of Sarvam's latest TTS model, 6 lines each spoken in two emotions with the same words. The listener understood 5 of 12 clips. When the voice agreed with what the words suggest, they got 4 of 6. When the voice went against the words, they got 1 of 6. One person is a lead and not a result.
+
+## How the full test works
+
+- 24 lines, each recorded in both emotions and in two voices: 96 clips.
+- Each player hears every line once, 12 per voice, and is never told which voice it is.
+- If answers change when the voice changes, the voice did it. If they stay the same, the words did.
+- Scores stay hidden until the test closes. Below 6 finished players nothing is compared, and below 20 emotions are shown as counts only.
 
 ## What this can't show
 
@@ -14,24 +25,28 @@ No human recording was tested. We planned to check first that people can underst
 
 - **Text to speech** speaks every line. The emotion is set per clip.
 - **Saaras speech to text** checks that every clip says exactly the right words. A clip that fails is made again, at most 3 times.
+- **Sarvam 105B** read the candidate lines with no sound and guessed the emotion, to find lines whose words do not give the answer away.
 
 ## Run it
 
-You need Node 20 or newer, `ffmpeg`, and a Sarvam API key.
+You need Node 24 or newer.
+
+```bash
+ROUNDS=2 node scripts/dev.mjs                 # the game, needs a rendered set (see below)
+SAMPLE_PLAYERS=10 node scripts/dev.mjs        # then open /results.html to see made-up results
+node --test test/*.test.mjs                   # the tests
+node scripts/log.mjs                          # where each session stopped and how long it took
+```
+
+Both servers run on http://127.0.0.1:8791.
+
+To make a set of clips you also need `ffmpeg` and a Sarvam API key:
 
 ```bash
 export SARVAM_API_KEY=your-key
 export TTS_MODEL=a-sarvam-tts-model-that-supports-emotion-tags
-
 node scripts/render.mjs lines/control.json --dry-run   # shows the character count, sends nothing
 node scripts/render.mjs lines/control.json             # makes the clips
-python3 -m http.server 8080 --directory public         # then open http://localhost:8080
 ```
 
-At the end the game shows your answers as a short code. Score it with:
-
-```bash
-node scripts/score.mjs control "01a 02b 03x"
-```
-
-The script never prints the answers while making clips, so the person who runs it can still play.
+The answer key is written to `private/`, which is never committed. The script does not print answers, so the person who runs it can still play.

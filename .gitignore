@@ -9,8 +9,6 @@ credentials*
 service-account*
 # answer keys and raw audio stay private until counting closes
 private/
-# listening test clips, not part of the game
-public/clips/control/
 # local tooling
 node_modules/
 .wrangler/

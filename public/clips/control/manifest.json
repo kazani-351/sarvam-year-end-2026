@@ -1,0 +1,98 @@
+[
+ {
+  "id": "01",
+  "words": "तुम आ गए!",
+  "options": {
+   "a": "Khushi se",
+   "b": "Gusse mein"
+  }
+ },
+ {
+  "id": "02",
+  "words": "वो लोग आ रहे हैं!",
+  "options": {
+   "a": "Khushi se",
+   "b": "Darr ke"
+  }
+ },
+ {
+  "id": "03",
+  "words": "दरवाज़ा खुला है!",
+  "options": {
+   "a": "Khushi se",
+   "b": "Darr ke"
+  }
+ },
+ {
+  "id": "04",
+  "words": "ये किसने किया!",
+  "options": {
+   "a": "Khushi se",
+   "b": "Gusse mein"
+  }
+ },
+ {
+  "id": "05",
+  "words": "दरवाज़ा खुला है!",
+  "options": {
+   "a": "Khushi se",
+   "b": "Darr ke"
+  }
+ },
+ {
+  "id": "06",
+  "words": "वो लोग आ रहे हैं!",
+  "options": {
+   "a": "Khushi se",
+   "b": "Darr ke"
+  }
+ },
+ {
+  "id": "07",
+  "words": "फ़ोन की घंटी बज रही है!",
+  "options": {
+   "a": "Khushi se",
+   "b": "Darr ke"
+  }
+ },
+ {
+  "id": "08",
+  "words": "अब बस भी करो!",
+  "options": {
+   "a": "Khushi se",
+   "b": "Gusse mein"
+  }
+ },
+ {
+  "id": "09",
+  "words": "तुम आ गए!",
+  "options": {
+   "a": "Khushi se",
+   "b": "Gusse mein"
+  }
+ },
+ {
+  "id": "10",
+  "words": "फ़ोन की घंटी बज रही है!",
+  "options": {
+   "a": "Khushi se",
+   "b": "Darr ke"
+  }
+ },
+ {
+  "id": "11",
+  "words": "अब बस भी करो!",
+  "options": {
+   "a": "Khushi se",
+   "b": "Gusse mein"
+  }
+ },
+ {
+  "id": "12",
+  "words": "ये किसने किया!",
+  "options": {
+   "a": "Khushi se",
+   "b": "Gusse mein"
+  }
+ }
+]
