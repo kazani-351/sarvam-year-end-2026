@@ -1,5 +1,7 @@
 # Matlab Kya Tha?
 
+> **Playing the game or doing the reading test? Please stop here and come back after you finish.** This page and the `lines/` folder give away the lines and what we are testing. If you have already read them, please tell us, so we can leave your answers out.
+
 The words stay the same. Only the voice tells you what was meant.
 
 A blind listening game in Hindi, built for the Sarvam Year-End Hackathon 2026 (Beta Testers track). You read a line, hear it spoken, and guess whether the speaker was happy, angry or scared. It tests whether a text to speech voice can carry meaning, not only words.

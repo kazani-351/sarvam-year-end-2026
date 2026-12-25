@@ -124,3 +124,4 @@ Added on 2026-12-25, for the final game. Everyone gets a link with their own cod
 2. For each code, only one run counts: the first one to give an answer. Later runs on the same code are left out, whoever plays them. The page says how many were left out.
 3. The site stores the code and no name. The list of who got which code is private.
 4. This cannot catch a person who forwards the link before playing. So each link is sent to one person, with a request to play alone and not to forward it.
+5. This repo is public, and the lines and the idea behind the test can be read here before playing. The README opens with a warning, and people invited from the hackathon are asked not to look until they finish. Anyone who says they looked first is left out, whatever they answered. We can't detect people who don't say so.
