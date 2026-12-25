@@ -96,3 +96,31 @@ Added on 2026-12-25, after the reading link was sent out and before anyone looke
 1. Flash runs at 0.6, its documented default for temperature. Sarvam's API reference says this setting controls both randomness and expressiveness, and that higher values can introduce artifacts. The latest model ignores it, so nothing is sent there. Neither value is changed after this.
 2. This sentence stands right next to the headline: "Both voices spoke the same lines after the same lead sentence, but only Sarvam's latest TTS model was also given an emotion tag, because Bulbul v4 Flash has no documented emotion tags. Flash used its default expressiveness setting (0.6), which the latest model ignores. A gap between them shows what each voice does with the controls it offers, not which voice is better at emotion by itself."
 3. Not tested: the latest model with the lead sentence and no tag, and Flash at other settings.
+
+## The 12-clip check ended without a result
+
+Added on 2026-12-25 at about 5 PM IST. Nobody has seen a score from the 12 lead sentence clips. The builder never ran the score query, and the scores will not be opened.
+
+Four people finished the 12 clips today. Everyone had been given the same link. One of them was the builder, and one had been sitting with the builder and may have heard clips before. The records could not be matched to people, so nobody could be shown to be a new listener. None of them count.
+
+The rule above was to wait until 9 PM on Dec 26. We end the check a day early instead, so this is a change to that rule. What follows is the same as if too few people had finished: the 96 clips are made with the same method, and the README says the check was not finished. **No new listener has confirmed that these clips carry emotion.** The first check below takes over that job.
+
+## First check: does a voice carry any emotion at all?
+
+Added on 2026-12-25, before any final clip was made. A simulation with made-up listeners showed why it is needed: if a voice carried no emotion and people only guessed, they would still "follow the voice" about half the time, and that could pass for a finding.
+
+1. For each voice, on all remaining lines, we take each finished listener's share of happy answers when the voice was happy, minus their share when it was not. If a listener ignores the voice, this is 0 on average, whatever the words are.
+2. A voice passes if the whole likely range (95%, over listeners) is above 0. This needs at least 6 finished listeners.
+3. **If neither voice passes,** the page opens with: "We could not show that either voice got any emotion across." The headline numbers move below it, are called "not a finding about the voices", and the voices are not compared.
+4. **If one voice passes,** the page opens by saying which one did and which one did not. The voices are still compared, by the rules above.
+5. Not passing does not prove that a voice carries no emotion. With 12 listeners, a voice understood 60% of the time would pass only about 6 times in 10. One understood 70% of the time would nearly always pass. The page shows the range.
+6. Next to the headline the page always says: "Someone who guessed between the two emotions would follow the voice about half the time."
+
+## Personal links
+
+Added on 2026-12-25, for the final game. Everyone gets a link with their own code.
+
+1. Only codes on the list count. Codes for testing never count.
+2. For each code, only one run counts: the first one to give an answer. Later runs on the same code are left out, whoever plays them. The page says how many were left out.
+3. The site stores the code and no name. The list of who got which code is private.
+4. This cannot catch a person who forwards the link before playing. So each link is sent to one person, with a request to play alone and not to forward it.
