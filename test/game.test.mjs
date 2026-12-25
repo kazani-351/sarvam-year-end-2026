@@ -215,3 +215,24 @@ test('people decide the lean only from 8 readers who finished and passed', async
   await readAll(env, () => 'a');
   assert.deepEqual(await source(), [8, 'people']);
 });
+
+test('nobody can pass the Hindi questions after closing time', async () => {
+  const end = Date.parse('2030-01-01T00:00:00Z');
+  const env = game({ CHECK: '1', CLOSES_AT: '2030-01-01T00:00:00Z' });
+  const { session } = await call(env, 'session', { link: 'secret' }, end - 1000);
+  await call(env, 'answer', { session, pos: 0, choice: 'a' }, end - 1000);
+  assert.equal((await call(env, 'check', { session, picks: ['चाय', 'सुबह'] }, end)).status, 403);
+  assert.equal((await call(env, 'results', undefined, end)).players, 0);
+});
+
+test('after the site opens, only people with the private key are counted', async () => {
+  const env = readGame({ GATE: 'tok', OPEN: '1', ASSETS: { fetch: async () => new Response('page') } });
+  const open = async (body, cookie = '') => {
+    const r = await site.fetch(new Request('https://x/api/session', { method: 'POST', headers: { cookie }, body: JSON.stringify(body) }), env);
+    return env.DB.raw.prepare('SELECT link FROM sessions WHERE id = ?').get((await r.json()).session).link;
+  };
+  assert.deepEqual([await open({ mode: 'read' }), await open({ link: 'secret' }), await open({ mode: 'read' }, 'k=wrong')], ['read-public', 'public', 'read-public']);
+  assert.deepEqual([await open({ mode: 'read' }, 'k=tok'), await open({ link: 'secret' }, 'k=tok')], ['read', 'invite']);
+  const page = await site.fetch(new Request('https://x/?k=tok'), env);
+  assert.match(page.headers.get('set-cookie'), /k=tok/);
+});

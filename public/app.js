@@ -149,7 +149,8 @@ async function ask() {
   }
   $('options').replaceChildren();
   for (;;) {
-    try { await api('check', { picks: chosen }); break; } catch {
+    try { await api('check', { picks: chosen }); break; } catch (e) {
+      if (e.message === 'closed') { closed = true; show(); return; }
       $('msg').textContent = 'Signal nahi hai. Dobara koshish ho rahi hai.';
       await new Promise((r) => setTimeout(r, 3000));
     }

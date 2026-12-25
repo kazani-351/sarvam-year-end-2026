@@ -35,8 +35,9 @@ async function openSession(body, request, env, now) {
     if (closed(env, now)) return fail(403, 'closed');
     // Someone who has read the lines can't be a counted listener, and the other way round.
     const other = await sessionOf(env, body.other);
-    const link = reading ? (other?.set_name === env.READ_FOR ? 'read-seen' : 'read')
-      : env.INVITE && body.link === env.INVITE && !(other && isReader(other) && env.READ_FOR === set) ? 'invite' : 'public';
+    // Only people sent the private key are counted, even after the site opens to everyone.
+    const link = reading ? (!hasKey(request, env) ? 'read-public' : other?.set_name === env.READ_FOR ? 'read-seen' : 'read')
+      : hasKey(request, env) && env.INVITE && body.link === env.INVITE && !(other && isReader(other) && env.READ_FOR === set) ? 'invite' : 'public';
     // Each link type has its own limit, so a flood on the public link can't lock out invited players.
     const { n } = await env.DB.prepare('SELECT COUNT(*) AS n FROM sessions WHERE set_name = ? AND link = ?').bind(set, link).first();
     if (n >= MAX_SESSIONS) return fail(503, 'full');
@@ -66,6 +67,7 @@ async function saveAnswer(body, env, now) {
 async function saveCheck(body, env, now) {
   const session = await sessionOf(env, body.session);
   if (!session) return fail(404, 'no session');
+  if (closed(env, now)) return fail(403, 'closed');
   if (!Array.isArray(body.picks) || body.picks.length !== CHECK.length) return fail(400, 'bad check');
   const passed = CHECK.every(({ choices }, i) => body.picks[i] === choices[0]) ? 1 : 0;
   // The first try counts. A second one changes nothing.
@@ -139,13 +141,14 @@ export async function handle(request, env, now = Date.now()) {
 
 // The site answers "not found" unless the link carries the key once. OPEN=1 makes it public.
 // With neither set it stays shut, so a forgotten setting can't open it.
+const hasKey = (request, env) => !env.GATE || (request.headers.get('cookie') ?? '').split(/; */).includes(`k=${env.GATE}`);
+
 function keyCookie(request, env) {
-  if (env.OPEN === '1') return { open: true };
-  if (!env.GATE) return { open: false };
+  if (!env.GATE) return { open: env.OPEN === '1' };
   const url = new URL(request.url);
   // Safari drops Secure cookies on plain http, which only the local runner uses.
   if (url.searchParams.get('k') === env.GATE) return { open: true, cookie: `k=${env.GATE}; Path=/; ${url.protocol === 'https:' ? 'Secure; ' : ''}HttpOnly; SameSite=Lax; Max-Age=604800` };
-  return { open: (request.headers.get('cookie') ?? '').split(/; */).includes(`k=${env.GATE}`) };
+  return { open: env.OPEN === '1' || hasKey(request, env) };
 }
 
 export default {
