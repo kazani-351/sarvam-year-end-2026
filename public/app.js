@@ -1,5 +1,5 @@
 const $ = (id) => document.getElementById(id);
-const link = new URLSearchParams(location.search).get('l') ?? '';
+const code = new URLSearchParams(location.search).get('c') ?? undefined;
 // ?r=1 is the reading test: the same lines and buttons with no sound.
 const reading = new URLSearchParams(location.search).get('r') === '1';
 const STORE = reading ? 'matlab-read' : 'matlab-game';
@@ -81,6 +81,7 @@ function show() {
   $('closed').hidden = !closed;
   $('bar').value = pos;
   $('count').textContent = done || closed ? '' : `${pos + 1} / ${clips.length}`;
+  if (done && !closed) finish();
   if (done || closed) return;
   const clip = clips[pos];
   $('words').textContent = clip.words;
@@ -92,6 +93,29 @@ function show() {
     b.disabled = !reading;
   }
   if (!reading) clips.slice(pos, pos + 1 + AHEAD).forEach((c) => load(c).catch(() => {}));
+}
+
+// The score comes from the server once every answer has arrived. Without it the page just says thank you.
+let finishing = false;
+async function finish() {
+  if (reading || finishing) return;
+  finishing = true;
+  while (state.pending.length) {
+    await flush();
+    if (state.pending.length) await new Promise((r) => setTimeout(r, 3000));
+  }
+  for (let tries = 0; tries < 5; tries++) {
+    try {
+      const { right, total, share } = await api('score', {});
+      if (total === undefined) return;
+      $('score').textContent = `${total} mein se ${right} sahi!`;
+      // The shared link has no key and no code, so whoever opens it plays the public game and is never counted.
+      const text = `"Matlab Kya Tha?" mein ${total} mein se ${right} sahi aaye. Tum awaaz se kitne pehchanoge? ${location.origin}/`;
+      $('share').href = `https://wa.me/?text=${encodeURIComponent(text)}`;
+      $('share').hidden = !share;
+      return;
+    } catch { await new Promise((r) => setTimeout(r, 3000)); }
+  }
 }
 
 async function listen() {
@@ -166,7 +190,7 @@ for (const b of picks()) b.onclick = () => pick(b.dataset.pick);
 async function open() {
   $('go').disabled = true;
   try {
-    const game = await api('session', { link, other, ...(reading && { mode: 'read' }) });
+    const game = await api('session', { code, other, ...(reading && { mode: 'read' }) });
     if (game.session !== state.session) state = { session: game.session, pending: [] };
     state.pending = state.pending.filter((p) => p.pos >= game.next);
     keep();

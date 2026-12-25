@@ -7,7 +7,7 @@ const CHECK = [
   { q: 'इनमें से क्या पीते हैं?', choices: ['चाय', 'कुर्सी', 'जूता'] },
   { q: 'रात के बाद क्या आता है?', choices: ['सुबह', 'पानी', 'किताब'] },
 ];
-const MAX_SESSIONS = 5000, MAX_STEPS = 500;
+const MAX_SESSIONS = 5000, MAX_PUBLIC = 1000, MAX_RUNS_PER_CODE = 5, MAX_STEPS = 200;
 const json = (data, status = 200) => Response.json(data, { status, headers: { 'cache-control': 'no-store' } });
 const fail = (status, error) => json({ error }, status);
 
@@ -27,23 +27,42 @@ const sessionOf = (env, id) => (typeof id === 'string' && id.length === 36
 const answered = async (env, id) => (await env.DB.prepare('SELECT COUNT(*) AS n FROM answers WHERE session = ?').bind(id).first()).n;
 const closed = (env, now) => Boolean(env.CLOSES_AT) && now >= Date.parse(env.CLOSES_AT);
 
+const isUnknown = async (env, code) => !(await env.DB.prepare('SELECT 1 AS yes FROM people WHERE code = ?').bind(code).first());
+// Cloudflare's own rate limiter. It is missing on this computer, where nothing needs slowing down.
+const allowed = async (limiter, request) => !limiter || (await limiter.limit({ key: request.headers.get('cf-connecting-ip') ?? 'unknown' })).success;
+
 async function openSession(body, request, env, now) {
   const reading = body.mode === 'read' && Boolean(env.READ_SET);
   const set = reading ? env.READ_SET : env.GAME_SET;
   let session = await sessionOf(env, body.session);
-  if (session?.set_name !== set) {
+  const code = typeof body.code === 'string' && /^[a-z0-9]{8}$/.test(body.code) ? body.code : null;
+  // A second person can use the same phone with their own link. They get their own run.
+  const owner = session && code ? await env.DB.prepare('SELECT code FROM runs WHERE session = ?').bind(session.id).first() : null;
+  if (session?.set_name !== set || (code && !reading && owner?.code !== code && !(await isUnknown(env, code)))) {
     if (closed(env, now)) return fail(403, 'closed');
     // Someone who has read the lines can't be a counted listener, and the other way round.
     const other = await sessionOf(env, body.other);
-    // Only people sent the private key are counted, even after the site opens to everyone.
-    const link = reading ? (!hasKey(request, env) ? 'read-public' : other?.set_name === env.READ_FOR ? 'read-seen' : 'read')
-      : hasKey(request, env) && env.INVITE && body.link === env.INVITE && !(other && isReader(other) && env.READ_FOR === set) ? 'invite' : 'public';
-    // Each link type has its own limit, so a flood on the public link can't lock out invited players.
+    const keyed = hasKey(request, env);
+    // A code only means something with the private key. Codes that are not on the list get the public game.
+    const person = keyed && !reading && code ? await env.DB.prepare('SELECT * FROM people WHERE code = ?').bind(code).first() : null;
+    // Someone who already heard these clips in the public game on this phone can't be counted either.
+    const heard = session?.set_name === set && session.link === 'public' && (await answered(env, session.id)) > 0;
+    const link = reading ? (!keyed ? 'read-public' : other?.set_name === env.READ_FOR ? 'read-seen' : 'read')
+      : !person || heard || (other && isReader(other) && env.READ_FOR === set) ? 'public' : person.kind === 'test' ? 'test' : 'invite';
+    // Invited people are never slowed down. Everyone else shares a limit per network address, which is not stored.
+    if (!person && !(await allowed(env.NEW_GAMES, request))) return fail(429, 'slow down');
     const { n } = await env.DB.prepare('SELECT COUNT(*) AS n FROM sessions WHERE set_name = ? AND link = ?').bind(set, link).first();
-    if (n >= MAX_SESSIONS) return fail(503, 'full');
-    session = { id: crypto.randomUUID(), set_name: set, link, slot: n % 4 };
+    // Repeat runs don't use up a place, so the four versions of the game stay evenly shared between people.
+    const place = person ? (await env.DB.prepare('SELECT COUNT(DISTINCT r.code) AS n FROM runs r JOIN sessions s ON s.id = r.session WHERE s.set_name = ? AND s.link = ? AND r.code <> ?').bind(set, link, code).first()).n : n;
+    if (n >= (link === 'public' || link === 'read-public' ? MAX_PUBLIC : MAX_SESSIONS)) return fail(503, 'full');
+    if (person) {
+      const { runs } = await env.DB.prepare('SELECT COUNT(*) AS runs FROM runs WHERE code = ?').bind(code).first();
+      if (runs >= MAX_RUNS_PER_CODE) return fail(429, 'slow down');
+    }
+    session = { id: crypto.randomUUID(), set_name: set, link, slot: place % 4 };
     await env.DB.prepare('INSERT INTO sessions (id, set_name, link, slot, device, created_at) VALUES (?, ?, ?, ?, ?, ?)')
       .bind(session.id, set, link, session.slot, device(request.headers.get('user-agent') ?? ''), now).run();
+    if (person) await env.DB.prepare('INSERT INTO runs (session, code) VALUES (?, ?)').bind(session.id, code).run();
   }
   const clips = await planFor(env, session);
   const check = needsCheck(env, session) && !(await checked(env, session.id))
@@ -62,6 +81,17 @@ async function saveAnswer(body, env, now) {
   if (pos > await answered(env, session.id)) return fail(409, 'out of order');
   await env.DB.prepare('INSERT OR IGNORE INTO answers (session, pos, clip, choice, at) VALUES (?, ?, ?, ?, ?)').bind(session.id, pos, clips[pos].id, choice, now).run();
   return json(env.REVEAL === '1' && !isReader(session) ? { saved: true, answer: clips[pos].meaning } : { saved: true });
+}
+
+// The player's own score, only after the last answer and only when answers are shown.
+async function score(body, env) {
+  const session = await sessionOf(env, body.session);
+  if (!session) return fail(404, 'no session');
+  if (env.REVEAL !== '1' || isReader(session)) return json({});
+  const total = (await planFor(env, session)).length;
+  if (await answered(env, session.id) < total) return fail(409, 'not finished');
+  const { right } = await env.DB.prepare('SELECT COUNT(*) AS right FROM answers a JOIN clips c ON c.set_name = ? AND c.id = a.clip WHERE a.session = ? AND a.choice = c.meaning').bind(session.set_name, session.id).first();
+  return json({ right, total, share: env.OPEN === '1' });
 }
 
 async function saveCheck(body, env, now) {
@@ -98,15 +128,26 @@ async function readings(env) {
   return { readers: new Set(answers.map((r) => r.session)).size, answers };
 }
 
+// One run per code: the first one that gave an answer.
+async function firstRuns(env) {
+  const rows = (await env.DB.prepare(`SELECT r.session, r.code, MIN(a.at) AS first, MIN(a.rowid) AS tie FROM runs r JOIN sessions s ON s.id = r.session JOIN answers a ON a.session = r.session
+    WHERE s.set_name = ? GROUP BY r.session ORDER BY first, tie`).bind(env.GAME_SET).all()).results;
+  const first = new Map();
+  for (const { session, code } of rows) if (!first.has(code)) first.set(code, session);
+  return new Set(first.values());
+}
+
 async function results(env, now) {
   const link = env.COUNT_LINK ?? 'invite';
   let clips = await clipsOf(env, env.GAME_SET);
   const sessions = (await env.DB.prepare(`SELECT s.*, (SELECT COUNT(*) FROM answers a WHERE a.session = s.id) AS done, (SELECT k.pos FROM steps k WHERE k.session = s.id AND k.step = 'check') AS passed FROM sessions s WHERE set_name = ? AND link = ?`).bind(env.GAME_SET, link).all()).results;
-  const played = sessions.filter((s) => s.done > 0);
+  const every = sessions.filter((s) => s.done > 0);
+  const first = env.SAMPLE === '1' ? null : await firstRuns(env);
+  const played = first ? every.filter((s) => first.has(s.id)) : every;
   const started = env.CHECK === '1' ? played.filter((s) => s.passed === 1) : played;
   const counted = new Set(started.map((s) => s.id));
   const full = new Set(started.filter((s) => s.done >= plan(clips, s, Number(env.ROUNDS ?? 1)).length).map((s) => s.id));
-  const base = { closes_at: env.CLOSES_AT ?? null, sample: env.SAMPLE === '1', players: started.length, left_out: played.length - started.length, finished: full.size };
+  const base = { closes_at: env.CLOSES_AT ?? null, sample: env.SAMPLE === '1', players: started.length, left_out: played.length - started.length, repeats: every.length - played.length, finished: full.size };
   if (!closed(env, now)) return json({ closed: false, ...base });
   const answers = (await env.DB.prepare('SELECT a.session, a.clip, a.choice FROM answers a JOIN sessions s ON s.id = a.session WHERE s.set_name = ? AND s.link = ?').bind(env.GAME_SET, link).all()).results.filter((a) => counted.has(a.session));
   const read = await readings(env);
@@ -126,6 +167,7 @@ export async function handle(request, env, now = Date.now()) {
   try {
     if (route === 'GET /api/results') return await results(env, now);
     if (request.method !== 'POST') return fail(404, 'not found');
+    if (!(await allowed(env.ALL_CALLS, request))) return fail(429, 'slow down');
     const text = await request.text();
     if (text.length > 2000) return fail(413, 'too big');
     let body;
@@ -133,6 +175,7 @@ export async function handle(request, env, now = Date.now()) {
     if (body === null || typeof body !== 'object') return fail(400, 'not json');
     if (route === 'POST /api/session') return await openSession(body, request, env, now);
     if (route === 'POST /api/answer') return await saveAnswer(body, env, now);
+    if (route === 'POST /api/score') return await score(body, env);
     if (route === 'POST /api/check') return await saveCheck(body, env, now);
     if (route === 'POST /api/step') return await saveStep(body, env, now);
     return fail(404, 'not found');

@@ -29,8 +29,8 @@ function blocks(d) {
   }
   const H = d.headline, agreed = d.lean_from === 'people' ? 'readers agreed on the emotion' : "a language model's readings agreed on the emotion";
   const compare = (g, what) => {
-    if (d.voices.length < 2) return;
-    if (!g) { p('Fewer than 6 people finished, so we do not compare the voices.'); return; }
+    if (d.voices.length < 2 || !H.shift.voices.some((v) => v.carries)) return;
+    if (!g) return;
     const [first, second] = d.voices.map((v) => v.voice);
     if (g.clear) {
       const [win, lose] = g.mid > 0 ? [first, second] : [second, first];
@@ -46,6 +46,19 @@ function blocks(d) {
   };
 
   h('Can an AI voice beat its own words?');
+  // The first check in lines/RULE.md. It comes before any other number.
+  const checks = H.shift.voices, passed = checks.filter((v) => v.carries), untested = checks.some((v) => v.carries === null);
+  const spread = (v) => `${name(v.voice)}: ${Math.round(v.moved * 100)} points, likely between ${Math.round(v.range.low * 100)} and ${Math.round(v.range.high * 100)}`;
+  const nothing = !untested && !passed.length;
+  if (untested) p('Too few people finished to tell whether the voices got any emotion across at all. Fewer than 6 finished, so these are counts and not a finding.');
+  else {
+    if (nothing) p(`**We could not show that ${checks.length === 1 ? 'this voice' : 'either voice'} got any emotion across.**`);
+    else if (passed.length < checks.length) p(`**${name(passed[0].voice)} got some emotion across. We could not show that ${name(checks.find((v) => !v.carries).voice)} did.**`);
+    else p(`**${checks.length === 1 ? 'This voice' : 'Both voices'} got some emotion across.**`);
+    p(`If listeners had ignored the voice, their answers would have moved by about 0 points when the emotion changed. ${checks.map(spread).join('. ')}.`);
+    if (passed.length < checks.length) p('That does not prove there was no emotion to hear. A weak effect can be missed with this many listeners, and we do not know if a person would have done better on these lines.');
+    if (nothing) p('The numbers below are here so that nothing is hidden. They are not a finding about the voices, and we do not compare them.');
+  }
   if (H.kind === 'against') {
     p(`On ${lines(H.leaning)}, ${agreed}. We asked the voice for the other one.`);
     beat();
@@ -53,12 +66,13 @@ function blocks(d) {
     p(`The words of only ${H.leaning} of ${lines(H.lines)} pointed clearly to one emotion, so this number uses all ${H.lines}. It is the share of answers that said happy when the voice was happy, minus the share that said happy when it was not. At 0 the answers ignored the voice. At 100 they followed it every time.`);
     shifted();
   }
+  p('Someone who guessed between the two emotions would follow the voice about half the time.');
   p("We don't know how often they would follow a person on these lines.");
   if (d.voices.length === 2) p(DISCLOSURE);
   if (H.kind === 'against') compare(H.against.gap, 'was followed against its words more often'); else compare(H.shift.gap, 'moved the answers more');
 
   h('Who took part');
-  p(`${people(d.players)} played and ${d.finished} finished every clip.${d.left_out ? ` ${people(d.left_out)} also played but got one of two easy Hindi questions wrong, so those answers are not counted.` : ''} Each player read a Hindi line, heard it, and said how the speaker felt.`);
+  p(`${people(d.players)} played and ${d.finished} finished every clip.${d.left_out ? ` ${people(d.left_out)} also played but got one of two easy Hindi questions wrong, so those answers are not counted.` : ''}${d.repeats ? ` ${d.repeats} ${d.repeats === 1 ? 'run was' : 'runs were'} left out because ${d.repeats === 1 ? 'its' : 'their'} personal link had already been used.` : ''} Each player read a Hindi line, heard it, and said how the speaker felt.`);
   p(d.lean_from === 'people' ? `${people(d.readers)} who did not hear any clip read the lines with no sound. The words of a line point to an emotion if at least 80% of them picked it.`
     : `We needed 8 people to read the lines with no sound, and ${d.readers || 'nobody'} finished. So a language model's 10 readings of each line decide which emotion the words point to.`);
 
@@ -74,7 +88,7 @@ function blocks(d) {
   }
 
   h('How often each voice was understood');
-  p('"Can\'t tell" counts as not understood.');
+  p('"Can\'t tell" counts as not understood. Guessing between the two emotions gets about half right.');
   table(['Answers', ...names], [
     ['All lines', ...d.voices.map(of)],
     ...[['with', 'The words pointed the same way as the voice'], ['even', 'The words pointed neither way'], ['against', 'The words pointed the other way']].map(([k, label]) => [label, ...d.voices.map((v) => of(v.wording[k]))])]);
@@ -82,12 +96,13 @@ function blocks(d) {
 
   h('Line by line: the voice or the words?');
   p('If the answers change when the voice changes, the voice did it. If people give the same answer both times, the words did.');
+  p('Guessing alone also makes a few lines look right, and about as many look wrong. So "The voice came through" only means something if it is well above "The voice pointed the wrong way".');
   if (d.lines.filter((l) => l.verdict === 'few').length * 2 > d.lines.length) p('Most lines have too few answers to judge one by one.');
   table(['Lines', ...names], ['voice', 'words', 'reversed', 'unclear', 'few'].map((k) => [VERDICTS[k], ...d.voices.map((v) => String(d.lines.filter((l) => l.voice === v.voice && l.verdict === k).length))]));
 
   h('Clips everyone missed');
   if (d.missed.length) {
-    p('At least 3 people heard each of these, and nobody got it.');
+    p('At least 3 people heard each of these, and nobody got it. With 3 answers, guessing alone would miss about 1 clip in 8 completely.');
     for (const m of d.missed) out.push({ clip: m.file, words: m.words, text: `Meant to sound ${m.emotion}. ${name(m.voice)}. Understood ${of(m)} times.` });
   } else p('None. A clip needs at least 3 answers to be listed here.');
 
@@ -150,7 +165,7 @@ async function play(button, file) {
 function draw(list) {
   $('page').replaceChildren(...list.map((b) => {
     if (b.h) return el('h2', { textContent: b.h });
-    if (b.p) return el('p', { textContent: b.p });
+    if (b.p) return b.p.startsWith('**') ? el('p', { className: 'big', textContent: b.p.replaceAll('**', '') }) : el('p', { textContent: b.p });
     if (b.label) {
       const fill = el('i');
       fill.style.width = `${Math.round(b.bar * 100)}%`;

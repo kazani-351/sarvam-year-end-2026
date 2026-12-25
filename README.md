@@ -10,10 +10,14 @@ A blind listening game in Hindi, built for the Sarvam Year-End Hackathon 2026 (B
 
 One listener, 12 test clips of Sarvam's latest TTS model, 6 lines each spoken in two emotions with the same words. The listener understood 5 of 12 clips. When the voice agreed with what the words suggest, they got 4 of 6. When the voice went against the words, they got 1 of 6. One person is a lead and not a result.
 
+We then added a lead sentence before each line and planned to check those clips with 3 new listeners. **That check was not finished.** Everyone had the same link, so we could not tell which runs came from new listeners. Nobody looked at the scores. So no new listener has confirmed that the clips carry emotion, and the results page checks that first.
+
 ## How the full test works
 
 - 24 lines, each recorded in both emotions and in two voices: 96 clips.
 - Each player hears every line once, 12 per voice, and is never told which voice it is.
+- Everyone gets a personal link, and only the first run on it counts.
+- The results page first checks whether a voice got any emotion across at all. If neither did, it says so before any other number.
 - If answers change when the voice changes, the voice did it. If they stay the same, the words did.
 - Scores stay hidden until the test closes. Below 6 finished players nothing is compared, and below 20 emotions are shown as counts only.
 
@@ -40,6 +44,7 @@ ROUNDS=2 node scripts/dev.mjs                 # the game, needs a rendered set (
 SAMPLE_PLAYERS=10 node scripts/dev.mjs        # then open /results.html to see made-up results
 node --test test/*.test.mjs                   # the tests
 node scripts/log.mjs                          # where each session stopped and how long it took
+node scripts/people.mjs 20                    # personal links, kept in private/ and never committed
 ```
 
 Both servers run on http://127.0.0.1:8791.

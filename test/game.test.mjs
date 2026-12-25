@@ -12,7 +12,8 @@ import { openDb, loadSet, loadSample, loadReading } from '../scripts/local-db.mj
 function game(extra = {}, sample = { players: 0 }) {
   const DB = openDb();
   loadSample(DB, sample);
-  return { DB, GAME_SET: 'sample', INVITE: 'secret', ...extra };
+  for (const [code, kind] of [['listener', 'listener'], ['second22', 'listener'], ['third333', 'listener'], ['mytest22', 'test']]) DB.raw.prepare('INSERT INTO people VALUES (?, ?)').run(code, kind);
+  return { DB, GAME_SET: 'sample', ...(sample.players || sample.unfinished ? { SAMPLE: '1' } : {}), ...extra };
 }
 async function call(env, path, body, now, ua = 'Mozilla/5.0 (Linux; Android 14; wv) WhatsApp') {
   const r = await handle(new Request(`http://x/api/${path}`, { method: body === undefined ? 'GET' : 'POST', headers: { 'user-agent': ua }, body: body === undefined ? undefined : typeof body === 'string' ? body : JSON.stringify(body) }), env, now);
@@ -37,7 +38,7 @@ test('each player hears 24 different lines, 12 per voice, and 4 players cover al
 
 test('nothing sent before an answer gives away the voice, the emotion or the lean', async () => {
   const env = game({ REVEAL: '1' });
-  const s = await call(env, 'session', { link: 'secret' });
+  const s = await call(env, 'session', { code: 'listener' });
   assert.equal(s.clips.length, 24);
   assert.doesNotMatch(s.text, /flash|latest|bulbul|meaning|lean|voice|"id"|sample|slot/i);
   assert.deepEqual(Object.keys(s.clips[0]).sort(), ['a', 'b', 'file', 'words']);
@@ -48,7 +49,7 @@ test('nothing sent before an answer gives away the voice, the emotion or the lea
 
 test('answers save once, in order, and survive coming back', async () => {
   const env = game({ REVEAL: '1' });
-  const { session } = await call(env, 'session', { link: 'secret' });
+  const { session } = await call(env, 'session', { code: 'listener' });
   assert.equal((await call(env, 'answer', { session, pos: 1, choice: 'a' })).status, 409);
   assert.equal((await call(env, 'answer', { session, pos: 0, choice: 'a' })).status, 200);
   assert.equal((await call(env, 'answer', { session, pos: 0, choice: 'b' })).status, 200);
@@ -147,7 +148,7 @@ test('a flood of public sessions does not lock out invited players', async () =>
   const env = game();
   env.DB.raw.exec("WITH RECURSIVE c(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM c WHERE i < 5000) INSERT INTO sessions SELECT 'flood-' || i, 'sample', 'public', 0, 'computer', 0 FROM c");
   assert.equal((await call(env, 'session', {})).status, 503);
-  assert.equal((await call(env, 'session', { link: 'secret' })).status, 200);
+  assert.equal((await call(env, 'session', { code: 'listener' })).status, 200);
 });
 
 function readGame(extra = {}) {
@@ -177,20 +178,20 @@ test('readers and listeners stay separate', async () => {
   const env = readGame();
   const link = (id) => env.DB.raw.prepare('SELECT link FROM sessions WHERE id = ?').get(id).link;
   const reader = await call(env, 'session', { mode: 'read' });
-  const listener = await call(env, 'session', { link: 'secret' });
+  const listener = await call(env, 'session', { code: 'listener' });
   assert.deepEqual([link(reader.session), link(listener.session)], ['read', 'invite']);
-  assert.equal(link((await call(env, 'session', { link: 'secret', other: reader.session })).session), 'public');
+  assert.equal(link((await call(env, 'session', { code: 'listener', other: reader.session })).session), 'public');
   assert.equal(link((await call(env, 'session', { mode: 'read', other: listener.session })).session), 'read-seen');
   const now = { ...env, READ_FOR: 'final' }; // the live setting while an older set is playing
-  assert.equal(link((await call(now, 'session', { link: 'secret', other: reader.session })).session), 'invite');
+  assert.equal(link((await call(now, 'session', { code: 'listener', other: reader.session })).session), 'invite');
   assert.equal(link((await call(now, 'session', { mode: 'read', other: listener.session })).session), 'read');
 });
 
 test('the Hindi questions count once, are checked on the server, and leave people out of the results', async () => {
   const env = game({ CHECK: '1', CLOSES_AT: '2030-01-01T00:00:00Z' });
   const ids = [];
-  for (const picks of [['चाय', 'सुबह'], ['चाय', 'पानी'], null]) {
-    const s = await call(env, 'session', { link: 'secret' });
+  for (const [code, picks] of [['listener', ['चाय', 'सुबह']], ['second22', ['चाय', 'पानी']], ['third333', null]]) {
+    const s = await call(env, 'session', { code });
     ids.push(s.session);
     if (picks) await call(env, 'check', { session: s.session, picks });
     await call(env, 'answer', { session: s.session, pos: 0, choice: 'a' });
@@ -223,7 +224,7 @@ test('people decide the lean only from 8 readers who finished and passed', async
 test('nobody can pass the Hindi questions after closing time', async () => {
   const end = Date.parse('2030-01-01T00:00:00Z');
   const env = game({ CHECK: '1', CLOSES_AT: '2030-01-01T00:00:00Z' });
-  const { session } = await call(env, 'session', { link: 'secret' }, end - 1000);
+  const { session } = await call(env, 'session', { code: 'listener' }, end - 1000);
   await call(env, 'answer', { session, pos: 0, choice: 'a' }, end - 1000);
   assert.equal((await call(env, 'check', { session, picks: ['चाय', 'सुबह'] }, end)).status, 403);
   assert.equal((await call(env, 'results', undefined, end)).players, 0);
@@ -235,8 +236,8 @@ test('after the site opens, only people with the private key are counted', async
     const r = await site.fetch(new Request('https://x/api/session', { method: 'POST', headers: { cookie }, body: JSON.stringify(body) }), env);
     return env.DB.raw.prepare('SELECT link FROM sessions WHERE id = ?').get((await r.json()).session).link;
   };
-  assert.deepEqual([await open({ mode: 'read' }), await open({ link: 'secret' }), await open({ mode: 'read' }, 'k=wrong')], ['read-public', 'public', 'read-public']);
-  assert.deepEqual([await open({ mode: 'read' }, 'k=tok'), await open({ link: 'secret' }, 'k=tok')], ['read', 'invite']);
+  assert.deepEqual([await open({ mode: 'read' }), await open({ code: 'listener' }), await open({ mode: 'read' }, 'k=wrong')], ['read-public', 'public', 'read-public']);
+  assert.deepEqual([await open({ mode: 'read' }, 'k=tok'), await open({ code: 'listener' }, 'k=tok')], ['read', 'invite']);
   const page = await site.fetch(new Request('https://x/?k=tok'), env);
   assert.match(page.headers.get('set-cookie'), /k=tok/);
 });
@@ -298,4 +299,106 @@ test('the first-take headline uses only lines where every clip was a first take'
   assert.ok(r.first_takes.against.voices[0].total < r.headline.against.voices[0].total);
   assert.equal(r.facts.near[0].voice, 'flash');
   assert.ok(r.headline.against.gap && r.headline.shift.gap);
+});
+
+// 12 made-up listeners on the final 24 lines, answering by a rule.
+function sunday(choose) {
+  const DB = openDb();
+  loadSample(DB, { players: 0 });
+  const clips = DB.raw.prepare('SELECT * FROM clips').all(), answers = [], finished = new Set();
+  for (let n = 0; n < 12; n++) {
+    finished.add(`p${n}`);
+    plan(clips, { id: `p${n}`, slot: n % 4 }).forEach((c, i) => answers.push({ session: `p${n}`, clip: c.id, choice: choose(c, i, n) }));
+  }
+  return summarize(clips, answers, finished).headline.shift.voices.map((v) => v.carries);
+}
+
+test('voices that carry no emotion do not pass the first check, and one good voice passes alone', () => {
+  assert.deepEqual(sunday((c) => (c.lean > 0.5 ? 'a' : 'b')), [false, false]);
+  assert.deepEqual(sunday(() => 'x'), [false, false]);
+  assert.deepEqual(sunday((c, i, n) => 'ab'[(i * 7 + n * 5 + (i >> 2)) % 2]), [false, false]);
+  assert.deepEqual(sunday((c) => (c.voice === 'latest' ? c.meaning : c.lean > 0.5 ? 'a' : 'b')), [false, true]);
+  const few = summarize([...pair('L', 1)], [], new Set(['a', 'b', 'c', 'd', 'e'])).headline.shift.voices[0];
+  assert.equal(few.carries, null);
+});
+
+async function playAs(env, body, answers, startAt, right = true) {
+  const s = await call(env, 'session', body, startAt);
+  for (let pos = 0; pos < answers; pos++) {
+    const clip = env.DB.raw.prepare('SELECT meaning FROM clips WHERE file = ? AND words = ?').get(s.clips[pos].file, s.clips[pos].words);
+    await call(env, 'answer', { session: s.session, pos, choice: right ? clip.meaning : 'x' }, startAt + pos + 1);
+  }
+  return s.session;
+}
+const end = Date.parse('2030-01-01T00:00:00Z');
+const counted = async (env) => { const r = await call(env, 'results', undefined, end); return { players: r.players, finished: r.finished, repeats: r.repeats, answers: r.voices.reduce((n, v) => n + v.total, 0), cant_tell: r.lines.reduce((n, l) => n + l.a.x + l.b.x, 0) }; };
+
+test('two runs on one code, a forwarded link and the test code: only the first real run counts', async () => {
+  const env = game({ CLOSES_AT: '2030-01-01T00:00:00Z' });
+  await playAs(env, { code: 'mytest22' }, 24, 1000, false);           // the builder's own test link
+  await playAs(env, { code: 'listener' }, 0, 2000, false);            // opened on one phone, nothing answered
+  await playAs(env, { code: 'listener' }, 24, 3000, true);            // the real run
+  await playAs(env, { code: 'listener' }, 24, 4000, false);           // the same person again in a private window
+  await playAs(env, { code: 'listener' }, 24, 5000, false);           // a friend it was forwarded to
+  await playAs(env, { code: 'zzzzzzzz' }, 24, 6000, false);           // a made-up code
+  await playAs(env, {}, 24, 7000, false);                             // no code at all
+  assert.deepEqual(await counted(env), { players: 1, finished: 1, repeats: 2, answers: 24, cant_tell: 0 });
+  await playAs(env, { code: 'second22' }, 24, 8000, true);
+  assert.deepEqual(await counted(env), { players: 2, finished: 2, repeats: 2, answers: 48, cant_tell: 0 });
+});
+
+test('the first answer decides which run counts, even if that run stops early', async () => {
+  const env = game({ CLOSES_AT: '2030-01-01T00:00:00Z' });
+  await playAs(env, { code: 'listener' }, 5, 1000, true);
+  await playAs(env, { code: 'listener' }, 24, 2000, false);
+  assert.deepEqual(await counted(env), { players: 1, finished: 0, repeats: 1, answers: 5, cant_tell: 0 });
+});
+
+test('coming back continues, a second person on the same phone gets their own run, and public players can\'t be counted later', async () => {
+  const env = game();
+  const link = (id) => env.DB.raw.prepare('SELECT link FROM sessions WHERE id = ?').get(id).link;
+  const first = await playAs(env, { code: 'listener' }, 3, 1000);
+  assert.equal((await call(env, 'session', { code: 'listener', session: first })).session, first);
+  assert.equal((await call(env, 'session', { session: first })).session, first);
+  const second = (await call(env, 'session', { code: 'second22', session: first })).session;
+  assert.notEqual(second, first);
+  assert.equal(link(second), 'invite');
+  const visitor = await playAs(env, {}, 2, 2000);
+  assert.equal(link((await call(env, 'session', { code: 'third333', session: visitor })).session), 'public');
+});
+
+test('a code needs the private key, and works at most 5 times', async () => {
+  const env = game({ GATE: 'tok', OPEN: '1' });
+  const open = async (cookie) => {
+    const r = await site.fetch(new Request('https://x/api/session', { method: 'POST', headers: { cookie }, body: JSON.stringify({ code: 'listener' }) }), env);
+    const { session } = await r.json();
+    return session ? env.DB.raw.prepare('SELECT link FROM sessions WHERE id = ?').get(session).link : r.status;
+  };
+  assert.equal(await open(''), 'public');
+  const got = [];
+  for (let i = 0; i < 6; i++) got.push(await open('k=tok'));
+  assert.deepEqual(got, ['invite', 'invite', 'invite', 'invite', 'invite', 429]);
+});
+
+test('strangers are slowed down, invited people are not', async () => {
+  let left = 2;
+  const seen = [];
+  const env = game({ NEW_GAMES: { limit: async ({ key }) => { seen.push(key); return { success: left-- > 0 }; } } });
+  const visit = async (body) => (await handle(new Request('http://x/api/session', { method: 'POST', headers: { 'cf-connecting-ip': '1.2.3.4' }, body: JSON.stringify(body) }), env)).status;
+  assert.deepEqual([await visit({}), await visit({}), await visit({}), await visit({ code: 'listener' })], [200, 200, 429, 200]);
+  assert.deepEqual(new Set(seen), new Set(['1.2.3.4']));
+  const stored = JSON.stringify(['sessions', 'runs', 'steps', 'people'].map((t) => env.DB.raw.prepare(`SELECT * FROM ${t}`).all()));
+  assert.doesNotMatch(stored, /1\.2\.3\.4/);
+  const busy = game({ ALL_CALLS: { limit: async () => ({ success: false }) } });
+  assert.equal((await call(busy, 'session', {})).status, 429);
+});
+
+test('the score appears only after the last answer, and only when answers are shown', async () => {
+  const env = game({ REVEAL: '1' });
+  const s = await playAs(env, { code: 'listener' }, 23, 1000);
+  assert.equal((await call(env, 'score', { session: s })).status, 409);
+  await call(env, 'answer', { session: s, pos: 23, choice: 'x' });
+  assert.equal((await call(env, 'score', { session: s })).text, '{"right":23,"total":24,"share":false}');
+  assert.equal((await call({ ...env, OPEN: '1' }, 'score', { session: s })).share, true);
+  assert.equal((await call({ ...env, REVEAL: '0' }, 'score', { session: s })).text, '{}');
 });

@@ -18,6 +18,10 @@ CREATE TABLE IF NOT EXISTS answers (
 CREATE TABLE IF NOT EXISTS steps (
   session TEXT NOT NULL, step TEXT NOT NULL, pos INTEGER NOT NULL, ms INTEGER, at INTEGER NOT NULL
 );
+-- Personal links. No names here: the list of who got which code stays private.
+CREATE TABLE IF NOT EXISTS people (code TEXT PRIMARY KEY, kind TEXT NOT NULL CHECK (kind IN ('listener','test')));
+CREATE TABLE IF NOT EXISTS runs (session TEXT PRIMARY KEY, code TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS runs_by_code ON runs (code);
 -- What happened while the clips were made: dropped lines, takes, nearly identical pairs. Shown after closing.
 CREATE TABLE IF NOT EXISTS facts (set_name TEXT PRIMARY KEY, body TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS steps_by_session ON steps (session);

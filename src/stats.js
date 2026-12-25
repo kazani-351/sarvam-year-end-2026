@@ -55,7 +55,11 @@ function headline(clips, rows, players, voices) {
       gap: voices.length === 2 ? gap((l) => rate(l.filter(against))) : null,
     },
     shift: {
-      voices: voices.map((voice) => ({ voice, moved: shift(rows.filter(of(voice))), total: rows.filter(of(voice)).length })),
+      voices: voices.map((voice) => {
+        // First check: is the whole likely range above 0? If not, we can't show that this voice carries any emotion.
+        const each = many(players.map((p) => shift(p.filter(of(voice)))).filter((x) => x !== null));
+        return { voice, moved: shift(rows.filter(of(voice))), total: rows.filter(of(voice)).length, range: each, carries: each ? each.low > 0 : null };
+      }),
       gap: voices.length === 2 ? gap(shift) : null,
     },
   };

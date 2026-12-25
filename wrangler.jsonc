@@ -18,12 +18,15 @@
       "database_id": "b29a0960-59d7-4183-afbe-08c41446a5f3"
     }
   ],
+  // Per network address and Cloudflare location, each minute. Addresses are not stored.
+  "ratelimits": [
+    { "name": "NEW_GAMES", "namespace_id": "2601", "simple": { "limit": 20, "period": 60 } },
+    { "name": "ALL_CALLS", "namespace_id": "2602", "simple": { "limit": 600, "period": 60 } }
+  ],
   // The secret GATE is set in the dashboard. Without it the site stays shut.
   "vars": {
     "GAME_SET": "lead",
     "ROUNDS": "1",
-    // Marks new listeners. It is not a secret: the site is behind the lock.
-    "INVITE": "new",
     // The reading test (?r=1) shows the final lines with no sound.
     "READ_SET": "read",
     "READ_FOR": "final"
