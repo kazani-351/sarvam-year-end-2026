@@ -28,3 +28,19 @@ A right answer should come from how the voice sounds, not from a shortcut.
 2. One male and one female speaker take 12 lines each, 6 from each pair. A line keeps its speaker for both emotions and both voice models. Speakers were drawn at random after matching lines by lean.
 3. Male and female speakers are never compared, because they speak different lines.
 4. 74 lines were scored to find these. Only 11 of all 74 were close to even (3 to 7 out of 10), and 4 of the final 24 lean fully one way. That is why every line is recorded in both emotions.
+
+## Go or stop: the lead sentence test, fixed before these clips were made
+
+The first control scored 1 of 6 lines with one listener. The same 6 lines are made again with a lead sentence plus the tag. The lead is cut off.
+
+The first draft of this rule needed 5 of 6 lines right from one listener. We checked it and dropped it: a voice understood 70% of the time per clip would pass only 10% of the time, and a player who guesses but works out the second clip from the first would pass 11%.
+
+1. Only new listeners count: Hindi speakers who have not heard any clip. The builder does not count.
+2. We count clips and not lines. "Can't tell" is wrong. Every listener who finishes all 12 counts, in the order they started.
+3. After 3 listeners (36 answers): **25 or more right = go. 20 or fewer = stop.**
+4. 21 to 24: two more listeners. After 5 (60 answers): **39 or more = go. Fewer = stop.**
+5. Go means the 96 final clips are made with this method. Stop means they are not made with it.
+
+How often this rule is wrong, by simulation: guessing passes 2% of the time, or 7% if the player works out second clips from first ones. Always following the words never passes. A voice understood 70% of the time is stopped 25% of the time, and one understood 80% is stopped 2% of the time.
+
+A pair of clips that is nearly identical in pitch, length and loudness is reported before anyone scores it, but it stays in the count.

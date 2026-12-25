@@ -4,6 +4,7 @@
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import { randomInt, createHash } from 'node:crypto';
 import { prepare } from './prepare.mjs';
+import { cutLead, plain } from './cut.mjs';
 
 const [file, flag] = process.argv.slice(2);
 const dry = flag === '--dry-run';
@@ -15,7 +16,8 @@ const { set, voice, lines } = JSON.parse(readFileSync(file, 'utf8'));
 const MAX_TAKES = 3;
 const MAX_CHARS = Number(process.env.MAX_CHARS ?? Infinity);
 const clips = lines.flatMap((l) => ['a', 'b'].map((side) => ({
-  line: l.id, words: l.text, answer: side, send: `<${l[side].tag}>${l.text}`,
+  line: l.id, words: l.text, answer: side, lead: l[side].lead, speaker: l.speaker ?? voice,
+  send: `<${l[side].tag}>${l[side].lead ? `${l[side].lead} <${l[side].tag}>` : ''}${l.text}`,
   options: { a: l.a.label, b: l.b.label },
 })));
 const chars = clips.reduce((n, c) => n + c.send.length, 0);
@@ -34,18 +36,15 @@ do {
 clips.forEach((c, i) => { c.id = String(i + 1).padStart(2, '0'); });
 
 const headers = { 'api-subscription-key': KEY };
-const plain = (s) => s.normalize('NFD').replace(/\u093c/g, '').replace(/\u0901/g, '\u0902')
-  .replace(/यह/g, 'ये').replace(/वह/g, 'वो').replace(/[^\u0900-\u0963]/g, '');
-
 async function call(path, init) {
   const res = await fetch(`https://api.sarvam.ai/${path}`, { method: 'POST', signal: AbortSignal.timeout(90_000), ...init });
   if (!res.ok) throw Error(`${path} ${res.status} ${(await res.text()).slice(0, 200)}`);
   return res.json();
 }
-async function speak(text) {
+async function speak(text, speaker) {
   const r = await call('text-to-speech', {
     headers: { ...headers, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ text, language_code: 'hi-IN', model: MODEL, speaker: voice, speech_sample_rate: 24000 }),
+    body: JSON.stringify({ text, language_code: 'hi-IN', model: MODEL, speaker, speech_sample_rate: 24000 }),
   });
   return { wav: Buffer.from(r.audios[0], 'base64'), warnings: r.warnings ?? [] };
 }
@@ -66,14 +65,21 @@ async function worker() {
       for (c.take = 1; c.take <= MAX_TAKES; c.take++) {
         if (sent + c.send.length > MAX_CHARS) throw Error('character cap reached');
         sent += c.send.length;
-        const { wav, warnings } = await speak(c.send);
+        const { wav, warnings } = await speak(c.send, c.speaker);
         writeFileSync(`${priv}/${c.id}-take${c.take}.wav`, wav);
         c.warnings = warnings;
-        c.heard = await transcribe(wav);
-        if (plain(c.heard) === plain(c.words)) { c.ok = true; break; }
+        c.source = `${priv}/${c.id}-take${c.take}.wav`;
+        if (c.lead) {
+          c.source = c.source.replace('.wav', '-cut.wav');
+          c.cut = await cutLead(`${priv}/${c.id}-take${c.take}.wav`, c.lead, c.words, c.source, transcribe);
+          if (c.cut.ok) { c.ok = true; break; }
+        } else {
+          c.heard = await transcribe(wav);
+          if (plain(c.heard) === plain(c.words)) { c.ok = true; break; }
+        }
       }
       if (!c.ok) { failed.push(`${c.id}: words never matched`); continue; }
-      prepare(`${priv}/${c.id}-take${c.take}.wav`, `${out}/${c.id}.m4a`);
+      prepare(c.source, `${out}/${c.id}.m4a`);
     } catch (e) { failed.push(`${c.id}: ${e.message}`); }
   }
 }

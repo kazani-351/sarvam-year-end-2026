@@ -1,0 +1,13 @@
+{
+  "set": "lead",
+  "voice": "kabir_hi_conversational",
+  "note": "The control lines again, with a lead sentence before each line and the tag on both. The lead is cut off.",
+  "lines": [
+    {"id": "L1", "text": "तुम आ गए!", "lean": 1.0, "a": {"label": "Khushi se", "tag": "happy", "lead": "अरे वाह, कितने सालों बाद!"}, "b": {"label": "Gusse mein", "tag": "angry", "lead": "कब से इंतज़ार हो रहा है!"}},
+    {"id": "L2", "text": "अब बस भी करो!", "lean": 0.0, "a": {"label": "Khushi se", "tag": "happy", "lead": "बस, पेट दुख गया हँसते हँसते!"}, "b": {"label": "Gusse mein", "tag": "angry", "lead": "कब से बकवास कर रहे हो!"}},
+    {"id": "L3", "text": "ये किसने किया!", "lean": 0.0, "a": {"label": "Khushi se", "tag": "happy", "lead": "वाह, कितना सुंदर सजाया है!"}, "b": {"label": "Gusse mein", "tag": "angry", "lead": "मेरा नया फ़ोन तोड़ दिया!"}},
+    {"id": "L4", "text": "दरवाज़ा खुला है!", "lean": 0.0, "a": {"label": "Khushi se", "tag": "happy", "lead": "आओ आओ, सब अंदर आ जाओ!"}, "b": {"label": "Darr ke", "tag": "fear", "lead": "घर में कोई घुस आया है!"}},
+    {"id": "L5", "text": "फ़ोन की घंटी बज रही है!", "lean": 0.7, "a": {"label": "Khushi se", "tag": "happy", "lead": "लगता है उसी का फ़ोन है!"}, "b": {"label": "Darr ke", "tag": "fear", "lead": "इतनी रात को कौन है!"}},
+    {"id": "L6", "text": "वो लोग आ रहे हैं!", "lean": 0.1, "a": {"label": "Khushi se", "tag": "happy", "lead": "देखो, बारात आ गई!"}, "b": {"label": "Darr ke", "tag": "fear", "lead": "जल्दी छुपो!"}}
+  ]
+}

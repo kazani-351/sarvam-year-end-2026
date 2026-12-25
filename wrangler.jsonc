@@ -20,7 +20,9 @@
   ],
   // The secret GATE is set in the dashboard. Without it the site stays shut.
   "vars": {
-    "GAME_SET": "control",
-    "ROUNDS": "2"
+    "GAME_SET": "lead",
+    "ROUNDS": "1",
+    // Marks new listeners. It is not a secret: the site is behind the lock.
+    "INVITE": "new"
   }
 }
