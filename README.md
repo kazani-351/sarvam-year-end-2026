@@ -4,7 +4,7 @@ The words stay the same. Only the voice tells you what was meant.
 
 A blind listening game in Hindi, built for the Sarvam Year-End Hackathon 2026 (Beta Testers track). You read a line, hear it spoken, and guess whether the speaker was happy, angry or scared. It tests whether a text to speech voice can carry meaning, not only words.
 
-**Status: day 1.** The clip player works. The clip maker has only been tested against a fake API so far. The public game and the results page are not built yet.
+**Status: day 1.** The clip player and the clip maker work. The public game and the results page are not built yet.
 
 ## What this can't show
 

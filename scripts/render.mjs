@@ -2,8 +2,8 @@
 // Usage: SARVAM_API_KEY=... TTS_MODEL=... node scripts/render.mjs lines/control.json [--dry-run]
 // MAX_CHARS (optional) stops the run before it sends more characters than that.
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
-import { execFileSync } from 'node:child_process';
 import { randomInt, createHash } from 'node:crypto';
+import { prepare } from './prepare.mjs';
 
 const [file, flag] = process.argv.slice(2);
 const dry = flag === '--dry-run';
@@ -73,7 +73,7 @@ async function worker() {
         if (plain(c.heard) === plain(c.words)) { c.ok = true; break; }
       }
       if (!c.ok) { failed.push(`${c.id}: words never matched`); continue; }
-      execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', `${priv}/${c.id}-take${c.take}.wav`, '-c:a', 'aac', '-b:a', '96k', '-movflags', '+faststart', `${out}/${c.id}.m4a`]);
+      prepare(`${priv}/${c.id}-take${c.take}.wav`, `${out}/${c.id}.m4a`);
     } catch (e) { failed.push(`${c.id}: ${e.message}`); }
   }
 }
