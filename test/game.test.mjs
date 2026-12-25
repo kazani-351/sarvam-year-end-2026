@@ -265,3 +265,37 @@ test('a failed clip drops its whole line, and the game stays balanced with 23, 2
     assert.ok([...heard.values()].every((n) => n === 3));
   }
 });
+
+const pair = (line, lean, voice = 'latest') => ['a', 'b'].map((meaning) => ({ id: `${line}${voice}${meaning}`, line, words: line, voice, meaning, emotion_a: 'happy', emotion_b: 'angry', file: '', lean }));
+
+test('the headline counts voice, words and "can\'t tell" only where the voice goes against the words', () => {
+  const clips = Array.from({ length: 8 }, (_, i) => pair(`L${i}`, i < 4 ? 1 : 0)).flat().concat(pair('E', 0.5));
+  const answers = clips.map((c, i) => ({ session: 's', clip: c.id, choice: c.line === 'L0' ? 'x' : c.line === 'L1' ? 'a' : c.meaning }));
+  const { headline } = summarize(clips, answers, new Set());
+  assert.deepEqual([headline.leaning, headline.lines, headline.kind], [8, 9, 'against']);
+  assert.deepEqual(headline.against.voices, [{ voice: 'latest', voice_won: 6, words_won: 1, cant_tell: 1, total: 8 }]);
+  assert.ok(Math.abs(headline.shift.voices[0].moved - (8 / 9 - 1 / 9)) < 1e-9);
+});
+
+test('7 leaning lines give the fallback, and exactly 25% or 75% is not a lean', () => {
+  const at = (n, lean) => summarize(Array.from({ length: n }, (_, i) => pair(`L${i}`, lean)).flat(), [], new Set()).headline;
+  assert.deepEqual([at(8, 0.8).kind, at(7, 0.8).kind], ['against', 'shift']);
+  assert.deepEqual([at(9, 0.75).leaning, at(9, 0.25).leaning, at(9, 0.76).leaning, at(9, 0.24).leaning], [0, 0, 9, 9]);
+});
+
+test('following only the words moves the answers by 0, and following only the voice by 100', () => {
+  const clips = Array.from({ length: 8 }, (_, i) => pair(`L${i}`, i % 2)).flat();
+  const moved = (choose) => summarize(clips, clips.map((c) => ({ session: 's', clip: c.id, choice: choose(c) })), new Set()).headline;
+  const words = moved((c) => (c.lean ? 'a' : 'b')), voice = moved((c) => c.meaning);
+  assert.deepEqual([words.shift.voices[0].moved, words.against.voices[0].voice_won], [0, 0]);
+  assert.deepEqual([voice.shift.voices[0].moved, voice.against.voices[0].voice_won], [1, 8]);
+});
+
+test('the first-take headline uses only lines where every clip was a first take', async () => {
+  const env = game({ CLOSES_AT: '2026-01-01T00:00:00Z' }, { players: 8 });
+  const r = await call(env, 'results');
+  assert.deepEqual([r.headline.lines, r.first_takes.lines], [24, 21]);
+  assert.ok(r.first_takes.against.voices[0].total < r.headline.against.voices[0].total);
+  assert.equal(r.facts.near[0].voice, 'flash');
+  assert.ok(r.headline.against.gap && r.headline.shift.gap);
+});

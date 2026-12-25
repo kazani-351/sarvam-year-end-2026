@@ -1,6 +1,7 @@
 // Runs the game on this computer: static files from public/ and the same API code as the real site.
 // PORT=8791 GAME_SET=control ROUNDS=2 GATE=secret node scripts/dev.mjs
 // SAMPLE_PLAYERS=10 node scripts/dev.mjs shows the results page with made-up players.
+// Add SAMPLE_EVEN=1 to make 18 lines even, which shows the fallback headline.
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { mkdirSync } from 'node:fs';
@@ -17,7 +18,7 @@ const { SAMPLE_PLAYERS } = process.env;
 const db = openDb(SAMPLE_PLAYERS ? ':memory:' : DB_FILE ?? fileURLToPath(new URL('../private/game.sqlite', import.meta.url)));
 let env = { ...process.env, OPEN: process.env.GATE ? '0' : '1', GAME_SET, DB: db };
 if (SAMPLE_PLAYERS) {
-  loadSample(db, { players: Number(SAMPLE_PLAYERS) });
+  loadSample(db, { players: Number(SAMPLE_PLAYERS), ...(process.env.SAMPLE_EVEN && { leans: [0.2, 0.5, 0.5, 0.5] }) });
   env = { ...env, GAME_SET: 'sample', SAMPLE: '1', CLOSES_AT: '2026-01-01T00:00:00Z' };
 } else loadSet(db, GAME_SET);
 if (env.READ_SET) loadReading(db);

@@ -10,39 +10,80 @@ const people = (n) => `${n} ${n === 1 ? 'person' : 'people'}`;
 const points = (x) => Math.round(Math.abs(x) * 100);
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 
+const DISCLOSURE = "Both voices spoke the same lines after the same lead sentence, but only Sarvam's latest TTS model was also given an emotion tag, because Bulbul v4 Flash has no documented emotion tags. Flash used its default expressiveness setting (0.6), which the latest model ignores. A gap between them shows what each voice does with the controls it offers, not which voice is better at emotion by itself.";
+const FAULTS = { words: 'wrong words', 'no pause': 'no pause to cut at', lead: 'words on the wrong side of the cut' };
+const lines = (n) => `${n} ${n === 1 ? 'line' : 'lines'}`;
+const times = (n) => `${n} ${n === 1 ? 'time' : 'times'}`;
+const moved = (x) => (x === null ? 'no answers' : `${Math.round(x * 100)} points`);
+
 // The page is a list of blocks, so the screen and the Markdown copy always say the same thing.
 function blocks(d) {
   const out = [];
   const h = (text) => out.push({ h: text }), p = (text) => out.push({ p: text });
   const table = (head, rows) => out.push({ head, rows });
+  const names = d.voices?.map((v) => name(v.voice));
   if (!d.closed) {
     h(`${people(d.players)} played so far`);
     p(`${d.finished} finished. Scores stay hidden until the test closes${d.closes_at ? `, on ${new Date(d.closes_at).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Kolkata' })} India time` : ''}, so they can't change how anyone plays.`);
     return out;
   }
-  const N = d.finished;
-  h(`${people(d.players)} played`);
-  p(`${N} finished every clip. Each player read a Hindi line, heard it, and said how the speaker felt. "Can't tell" counts as not understood.`);
-  for (const v of d.voices) out.push({ bar: v.total ? v.right / v.total : 0, label: name(v.voice), text: `Understood ${of(v)} times` });
-  if (d.level === 'counts') p(`Fewer than 6 people finished, so these are counts only. We don't compare anything.`);
-  else if (d.gap) {
-    const g = d.gap;
+  const H = d.headline, agreed = d.lean_from === 'people' ? 'readers agreed on the emotion' : "a language model's readings agreed on the emotion";
+  const compare = (g, what) => {
+    if (d.voices.length < 2) return;
+    if (!g) { p('Fewer than 6 people finished, so we do not compare the voices.'); return; }
+    const [first, second] = d.voices.map((v) => v.voice);
     if (g.clear) {
-      const [win, lose] = g.mid > 0 ? [g.first, g.second] : [g.second, g.first];
+      const [win, lose] = g.mid > 0 ? [first, second] : [second, first];
       const [near, far] = [points(g.low), points(g.high)].sort((x, y) => x - y);
-      p(`${name(win)} was understood more often than ${name(lose)} on these clips. The gap is likely between ${near} and ${far} points.`);
-    } else {
-      p(`With ${people(N)} we can't say which voice was clearer. The likely range runs from ${points(g.low)} points in favour of ${name(g.second)} to ${points(g.high)} points in favour of ${name(g.first)}.`);
-    }
+      p(`${name(win)} ${what} than ${name(lose)} on these clips. The gap is likely between ${near} and ${far} points.`);
+    } else p(`With ${people(d.finished)} we can't say which voice did so more often. The likely range runs from ${points(g.low)} points in favour of ${name(second)} to ${points(g.high)} points in favour of ${name(first)}.`);
+  };
+  const beat = () => {
+    for (const v of H.against.voices) out.push({ bar: v.total ? v.voice_won / v.total : 0, label: name(v.voice), text: v.total ? `Listeners followed the voice ${v.voice_won} of ${v.total} times. They followed the words ${times(v.words_won)} and couldn't tell ${times(v.cant_tell)}.` : 'No answers.' });
+  };
+  const shifted = () => {
+    for (const v of H.shift.voices) out.push({ bar: Math.max(0, v.moved ?? 0), label: name(v.voice), text: `Answers moved ${moved(v.moved)} with the voice.` });
+  };
+
+  h('Can an AI voice beat its own words?');
+  if (H.kind === 'against') {
+    p(`On ${lines(H.leaning)}, ${agreed}. We asked the voice for the other one.`);
+    beat();
+  } else {
+    p(`The words of only ${H.leaning} of ${lines(H.lines)} pointed clearly to one emotion, so this number uses all ${H.lines}. It is the share of answers that said happy when the voice was happy, minus the share that said happy when it was not. At 0 the answers ignored the voice. At 100 they followed it every time.`);
+    shifted();
+  }
+  p("We don't know how often they would follow a person on these lines.");
+  if (d.voices.length === 2) p(DISCLOSURE);
+  if (H.kind === 'against') compare(H.against.gap, 'was followed against its words more often'); else compare(H.shift.gap, 'moved the answers more');
+
+  h('Who took part');
+  p(`${people(d.players)} played and ${d.finished} finished every clip.${d.left_out ? ` ${people(d.left_out)} also played but got one of two easy Hindi questions wrong, so those answers are not counted.` : ''} Each player read a Hindi line, heard it, and said how the speaker felt.`);
+  p(d.lean_from === 'people' ? `${people(d.readers)} who did not hear any clip read the lines with no sound. The words of a line point to an emotion if at least 80% of them picked it.`
+    : `We needed 8 people to read the lines with no sound, and ${d.readers || 'nobody'} finished. So a language model's 10 readings of each line decide which emotion the words point to.`);
+
+  if (H.kind === 'against') {
+    h('The same question on every line');
+    p(`This uses all ${lines(H.lines)}. It is the share of answers that said happy when the voice was happy, minus the share that said happy when it was not. Both versions have the same words, so their pull cancels out. At 0 the answers ignored the voice, and at 100 they followed it every time.`);
+    shifted();
+    compare(H.shift.gap, 'moved the answers more');
+  } else {
+    h('When the words pointed the other way');
+    p(`This uses only the ${lines(H.leaning)} where ${agreed} and we asked the voice for the other one.`);
+    beat();
   }
 
-  h('Was it the voice or the words?');
-  p('Every line was recorded in both emotions with exactly the same words. If the answers change when the voice changes, the voice did it. If people give the same answer both times, the words did.');
-  const kinds = ['voice', 'words', 'reversed', 'unclear', 'few'];
-  table(['Lines', ...d.voices.map((v) => name(v.voice))], kinds.map((k) => [VERDICTS[k], ...d.voices.map((v) => String(d.lines.filter((l) => l.voice === v.voice && l.verdict === k).length))]));
-  if (d.lines.filter((l) => l.verdict === 'few').length * 2 > d.lines.length) p('Most lines have too few answers to judge one by one, so the next table is the better guide.');
-  p('Before the test, a language model read each line without sound and guessed the emotion. This shows how often people understood the voice when that guess was right, mixed or wrong.');
-  table(['The words alone suggest', ...d.voices.map((v) => name(v.voice))], [['with', 'The right emotion'], ['even', 'Either one'], ['against', 'The wrong emotion']].map(([k, label]) => [label, ...d.voices.map((v) => of(v.wording[k]))]));
+  h('How often each voice was understood');
+  p('"Can\'t tell" counts as not understood.');
+  table(['Answers', ...names], [
+    ['All lines', ...d.voices.map(of)],
+    ...[['with', 'The words pointed the same way as the voice'], ['even', 'The words pointed neither way'], ['against', 'The words pointed the other way']].map(([k, label]) => [label, ...d.voices.map((v) => of(v.wording[k]))])]);
+  if (d.level === 'counts') p("Fewer than 6 people finished, so these are counts only. We don't compare anything.");
+
+  h('Line by line: the voice or the words?');
+  p('If the answers change when the voice changes, the voice did it. If people give the same answer both times, the words did.');
+  if (d.lines.filter((l) => l.verdict === 'few').length * 2 > d.lines.length) p('Most lines have too few answers to judge one by one.');
+  table(['Lines', ...names], ['voice', 'words', 'reversed', 'unclear', 'few'].map((k) => [VERDICTS[k], ...d.voices.map((v) => String(d.lines.filter((l) => l.voice === v.voice && l.verdict === k).length))]));
 
   h('Clips everyone missed');
   if (d.missed.length) {
@@ -53,9 +94,9 @@ function blocks(d) {
   h('Happy, angry and scared');
   if (d.level !== 'emotions') {
     p('Too few people to compare emotions, so these are counts and not a ranking.');
-    table(['Emotion', ...d.voices.map((v) => name(v.voice))], d.voices[0].emotions.map((e, i) => [e.emotion, ...d.voices.map((v) => of(v.emotions[i]))]));
+    table(['Emotion', ...names], d.voices[0].emotions.map((e, i) => [e.emotion, ...d.voices.map((v) => of(v.emotions[i]))]));
   } else {
-    table(['Emotion', ...d.voices.map((v) => name(v.voice))], d.voices[0].emotions.map((e, i) => [e.emotion, ...d.voices.map((v) => {
+    table(['Emotion', ...names], d.voices[0].emotions.map((e, i) => [e.emotion, ...d.voices.map((v) => {
       const r = v.emotions[i].range;
       return `${of(v.emotions[i])} (likely ${Math.max(0, Math.round(r.low * 100))} to ${Math.min(100, Math.round(r.high * 100))}%)`;
     })]));
@@ -65,15 +106,30 @@ function blocks(d) {
     }
   }
 
+  if (d.facts) {
+    const f = d.facts, F = d.first_takes;
+    h('How the clips were made');
+    p('Each clip got up to 3 takes, and the first take with the exact words and a clean cut was kept. A take was never replaced because of how it sounded.');
+    table(['Voice', 'Emotion', 'Clips', 'Takes', 'Why a take failed'], f.takes.map((t) => [name(t.voice), t.emotion, String(t.clips), String(t.takes), Object.entries(t.faults).map(([k, n]) => `${FAULTS[k] ?? k}: ${n}`).join(', ') || 'none failed']));
+    p(f.dropped.length ? `Dropped for both voices, because a clip failed 3 times: ${f.dropped.join(' ')}` : 'No line was dropped.');
+    if (F) {
+      p(`Using only the ${lines(F.lines)} where every clip was a first take, the main number is: ${(F.kind === 'against' ? F.against.voices.map((v) => `${name(v.voice)} ${v.voice_won} of ${v.total}`) : F.shift.voices.map((v) => `${name(v.voice)} ${moved(v.moved)}`)).join(', ')}.`);
+    }
+    if (f.near) p(f.near.length ? `In these pairs the two emotions are nearly identical in pitch and length: ${f.near.map((n) => `${n.words} (${name(n.voice)})`).join(', ')}. They stay in the count.` : 'No pair of clips was nearly identical in pitch and length.');
+  }
+
   h('Every line');
-  table(['Line', 'Voice', 'When the voice was happy', 'When the voice was angry or scared', 'What decided it'], d.lines.map((l) => {
-    const said = (s) => (s.total ? `${s.a} ${l.emotions[0]}, ${s.b} ${l.emotions[1]}, ${s.x} can't tell` : 'no answers');
-    return [l.words, name(l.voice), said(l.a), `${said(l.b)}`, VERDICTS[l.verdict]];
+  const people_read = d.lean_from === 'people';
+  table(['Line', ...(people_read ? ['Readers, no sound'] : []), 'Voice', 'When the voice was happy', 'When the voice was angry or scared', 'What decided it'], d.lines.map((l) => {
+    const said = (s) => (s.total ?? s.a + s.b + s.x ? `${s.a} ${l.emotions[0]}, ${s.b} ${l.emotions[1]}, ${s.x} ` : null);
+    const heard = (s) => (said(s) ? `${said(s)}can't tell` : 'no answers'), read = d.readings?.[l.line];
+    return [l.words, ...(people_read ? [read ? `${said(read)}either` : 'no answers'] : []), name(l.voice), heard(l.a), heard(l.b), VERDICTS[l.verdict]];
   }));
 
   h("What this can't show");
   p('The scores are about these clips and these players, not about every line a voice could speak.');
   p('No human recording was tested. We do not know how often people would understand a person saying the same lines.');
+  p('Not tested: the latest model with the lead sentence and no emotion tag, and Flash at other settings.');
   p('Angry and scared were tested on different lines, so part of any gap between them can come from the lines.');
   return out;
 }

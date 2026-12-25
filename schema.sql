@@ -18,4 +18,6 @@ CREATE TABLE IF NOT EXISTS answers (
 CREATE TABLE IF NOT EXISTS steps (
   session TEXT NOT NULL, step TEXT NOT NULL, pos INTEGER NOT NULL, ms INTEGER, at INTEGER NOT NULL
 );
+-- What happened while the clips were made: dropped lines, takes, nearly identical pairs. Shown after closing.
+CREATE TABLE IF NOT EXISTS facts (set_name TEXT PRIMARY KEY, body TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS steps_by_session ON steps (session);

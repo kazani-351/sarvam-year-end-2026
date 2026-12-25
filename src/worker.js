@@ -115,7 +115,10 @@ async function results(env, now) {
     const lean = leanFromReaders(read.answers);
     clips = clips.map((c) => ({ ...c, lean: lean.get(c.line) ?? c.lean }));
   }
-  return json({ closed: true, ...base, readers: read.readers, lean_from: byPeople ? 'people' : 'model', ...summarize(clips, answers, full) });
+  const facts = JSON.parse((await env.DB.prepare('SELECT body FROM facts WHERE set_name = ?').bind(env.GAME_SET).first())?.body ?? 'null');
+  const readings_by_line = {};
+  for (const { line, choice } of read.answers) (readings_by_line[line] ??= { a: 0, b: 0, x: 0 })[choice]++;
+  return json({ closed: true, ...base, readers: read.readers, lean_from: byPeople ? 'people' : 'model', readings: readings_by_line, facts, ...summarize(clips, answers, full, facts?.first_take_lines ?? null) });
 }
 
 export async function handle(request, env, now = Date.now()) {

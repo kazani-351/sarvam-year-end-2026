@@ -1,5 +1,5 @@
 // Turns saved answers into the results page. The limits below were set before anyone played.
-export const MIN_FOR_VOICES = 6, MIN_FOR_EMOTIONS = 20, MIN_PER_CLIP = 3, MIN_READERS = 8;
+export const MIN_FOR_VOICES = 6, MIN_FOR_EMOTIONS = 20, MIN_PER_CLIP = 3, MIN_READERS = 8, MIN_LEANING = 8;
 
 const mean = (a) => a.reduce((x, y) => x + y, 0) / a.length;
 
@@ -29,13 +29,45 @@ export function leanFromReaders(answers) {
   }));
 }
 
+// 1 = the words suggest happy, 0 = the other emotion, 0.5 = neither. The model's share must be under 25% or over 75%.
+const side = (lean) => (lean == null ? 0.5 : lean > 0.75 ? 1 : lean < 0.25 ? 0 : 0.5);
+const many = (list, z) => (list.length >= MIN_FOR_VOICES ? range(list, z) : null);
+
+// The headline, by the rule in lines/RULE.md. Dropped lines are already gone from clips.
+function headline(clips, rows, players, voices) {
+  const leaning = new Set(clips.filter((c) => side(c.lean) !== 0.5).map((c) => c.line));
+  const against = (r) => r.wording === 'against', of = (v) => (r) => r.voice === v;
+  const shift = (list) => {
+    const happy = list.filter((r) => r.c.meaning === 'a'), other = list.filter((r) => r.c.meaning === 'b');
+    const said = (l) => l.filter((r) => r.choice === 'a').length / l.length;
+    return happy.length && other.length ? said(happy) - said(other) : null;
+  };
+  const rate = (list) => (list.length ? list.filter((r) => r.right).length / list.length : null);
+  const gap = (score) => many(players.map((p) => [score(p.filter(of(voices[0]))), score(p.filter(of(voices[1])))]).filter(([x, y]) => x !== null && y !== null).map(([x, y]) => x - y));
+  return {
+    leaning: leaning.size, lines: new Set(clips.map((c) => c.line)).size,
+    kind: leaning.size >= MIN_LEANING ? 'against' : 'shift',
+    against: {
+      voices: voices.map((voice) => {
+        const list = rows.filter((r) => r.voice === voice && against(r));
+        return { voice, voice_won: list.filter((r) => r.right).length, words_won: list.filter((r) => !r.right && r.choice !== 'x').length, cant_tell: list.filter((r) => r.choice === 'x').length, total: list.length };
+      }),
+      gap: voices.length === 2 ? gap((l) => rate(l.filter(against))) : null,
+    },
+    shift: {
+      voices: voices.map((voice) => ({ voice, moved: shift(rows.filter(of(voice))), total: rows.filter(of(voice)).length })),
+      gap: voices.length === 2 ? gap(shift) : null,
+    },
+  };
+}
+
 // answers: [{ session, clip, choice }]. finished: Set of session ids that answered everything.
-export function summarize(clips, answers, finished) {
+export function summarize(clips, answers, finished, firstTakeLines = null) {
   const byId = new Map(clips.map((c) => [c.id, c]));
   const voices = [...new Set(clips.map((c) => c.voice))].sort();
   const rows = answers.map((a) => {
     const c = byId.get(a.clip);
-    const wording = c.lean == null || (c.lean > 0.25 && c.lean < 0.75) ? 'even' : (c.lean >= 0.75) === (c.meaning === 'a') ? 'with' : 'against';
+    const wording = side(c.lean) === 0.5 ? 'even' : (side(c.lean) === 1) === (c.meaning === 'a') ? 'with' : 'against';
     return { ...a, c, voice: c.voice, right: a.choice === c.meaning, emotion: c.meaning === 'a' ? c.emotion_a : c.emotion_b, wording };
   });
   const emotions = [...new Set(clips.flatMap((c) => [c.emotion_a, c.emotion_b]))].sort((x, y) => ['happy', 'angry', 'scared'].indexOf(x) - ['happy', 'angry', 'scared'].indexOf(y));
@@ -61,7 +93,12 @@ export function summarize(clips, answers, finished) {
     }),
     gap: null,
     emotionGaps: [],
+    headline: headline(clips, rows, players, voices),
   };
+  if (firstTakeLines) {
+    const keep = new Set(firstTakeLines), only = (list) => list.filter((r) => keep.has(r.c.line));
+    out.first_takes = { ...headline(clips.filter((c) => keep.has(c.line)), only(rows), players.map(only), voices), kind: out.headline.kind };
+  }
   if (voices.length === 2 && finished.size >= MIN_FOR_VOICES) {
     out.gap = { first: voices[0], second: voices[1], ...range(perPlayer((r) => r.voice === voices[0], (r) => r.voice === voices[1])) };
   }
@@ -75,12 +112,12 @@ export function summarize(clips, answers, finished) {
   // Same words, two emotions. If the answer moves with the voice, the voice did it. If it does not move, the words did.
   out.lines = [...new Set(clips.map((c) => c.line))].sort().flatMap((line) => voices.map((voice) => {
     const pair = clips.filter((c) => c.line === line && c.voice === voice);
-    const side = (m) => {
+    const version = (m) => {
       const clip = pair.find((c) => c.meaning === m);
       const got = rows.filter((r) => r.clip === clip.id);
       return { file: clip.file, a: got.filter((r) => r.choice === 'a').length, b: got.filter((r) => r.choice === 'b').length, x: got.filter((r) => r.choice === 'x').length, total: got.length };
     };
-    const a = side('a'), b = side('b'), c = pair[0];
+    const a = version('a'), b = version('b'), c = pair[0];
     return { line, voice, words: c.words, emotions: [c.emotion_a, c.emotion_b], lean: c.lean, a, b, verdict: verdict(a, b) };
   }));
   out.missed = clips.map((c) => ({ words: c.words, voice: c.voice, file: c.file, emotion: c.meaning === 'a' ? c.emotion_a : c.emotion_b, ...count(rows.filter((r) => r.clip === c.id)) }))
