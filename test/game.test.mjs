@@ -138,3 +138,10 @@ test('with a gate, every page, clip and API call needs the key', async () => {
   env.OPEN = '1';
   assert.equal((await get('/')).status, 200);
 });
+
+test('a flood of public sessions does not lock out invited players', async () => {
+  const env = game();
+  env.DB.raw.exec("WITH RECURSIVE c(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM c WHERE i < 5000) INSERT INTO sessions SELECT 'flood-' || i, 'sample', 'public', 0, 'computer', 0 FROM c");
+  assert.equal((await call(env, 'session', {})).status, 503);
+  assert.equal((await call(env, 'session', { link: 'secret' })).status, 200);
+});

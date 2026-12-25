@@ -1,0 +1,26 @@
+{
+  "name": "matlab-kya-tha",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-12-24",
+  // Keeps settings made in the dashboard when the site is deployed again.
+  "keep_vars": true,
+  "preview_urls": false,
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    // Every request passes the private-link lock first.
+    "run_worker_first": true
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "matlab-kya-tha",
+      "database_id": "b29a0960-59d7-4183-afbe-08c41446a5f3"
+    }
+  ],
+  // The secret GATE is set in the dashboard. Without it the site stays shut.
+  "vars": {
+    "GAME_SET": "control",
+    "ROUNDS": "2"
+  }
+}

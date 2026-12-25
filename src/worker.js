@@ -23,8 +23,9 @@ async function openSession(body, request, env, now) {
   if (!session) {
     if (closed(env, now)) return fail(403, 'closed');
     const link = env.INVITE && body.link === env.INVITE ? 'invite' : 'public';
-    const { n, total } = await env.DB.prepare('SELECT COALESCE(SUM(link = ?), 0) AS n, COUNT(*) AS total FROM sessions WHERE set_name = ?').bind(link, env.GAME_SET).first();
-    if (total >= MAX_SESSIONS) return fail(503, 'full');
+    // Each link type has its own limit, so a flood on the public link can't lock out invited players.
+    const { n } = await env.DB.prepare('SELECT COUNT(*) AS n FROM sessions WHERE set_name = ? AND link = ?').bind(env.GAME_SET, link).first();
+    if (n >= MAX_SESSIONS) return fail(503, 'full');
     session = { id: crypto.randomUUID(), link, slot: n % 4 };
     await env.DB.prepare('INSERT INTO sessions (id, set_name, link, slot, device, created_at) VALUES (?, ?, ?, ?, ?, ?)')
       .bind(session.id, env.GAME_SET, link, session.slot, device(request.headers.get('user-agent') ?? ''), now).run();
