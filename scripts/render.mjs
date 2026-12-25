@@ -12,7 +12,7 @@ import { cutLead, plain } from './cut.mjs';
 const [file, flag] = process.argv.slice(2);
 if (!file) throw Error('Give a lines file, for example lines/lead.json');
 const dry = flag === '--dry-run';
-const { SARVAM_API_KEY: KEY, TTS_MODEL, FLASH_MODEL = 'bulbul:v4-flash', CONFIRM } = process.env;
+const { SARVAM_API_KEY: KEY, TTS_MODEL, FLASH_MODEL = 'bulbul:v4-flash', CONFIRM, ONLY } = process.env;
 const { set, voice, lines } = JSON.parse(readFileSync(file, 'utf8'));
 const MAX_TAKES = 3, WORKERS = 3, MAX_WAITS = 8;
 const MAX_CHARS = Number(process.env.MAX_CHARS ?? Infinity);
@@ -21,10 +21,13 @@ const WAIT = Number(process.env.RETRY_MS ?? 5000);
 // Both models get the same lead sentence. Only the newer one understands emotion tags.
 const MODELS = {
   latest: { model: TTS_MODEL, text: (side, words) => `<${side.tag}>${side.lead ? `${side.lead} <${side.tag}>` : ''}${words}`, settings: {} },
-  flash: { model: FLASH_MODEL, text: (side, words) => `${side.lead} ${words}`, settings: { temperature: 0.8 } },
+  // 0.6 is Flash's documented default. The newer model ignores this setting, so it is not sent there.
+  flash: { model: FLASH_MODEL, text: (side, words) => `${side.lead} ${words}`, settings: { temperature: 0.6 } },
 };
 const twoVoices = lines.every((l) => l.speaker);
-const wanted = lines.flatMap((l) => (twoVoices ? ['latest', 'flash'] : ['latest']).flatMap((v) => ['a', 'b'].map((side) => ({
+// ONLY=flash or ONLY=latest makes one voice, for testing. The final set always gets both.
+if (ONLY && (set === 'final' || !twoVoices || !MODELS[ONLY])) throw Error('ONLY works for test sets where every line names a speaker');
+const wanted = lines.flatMap((l) => (ONLY ? [ONLY] : twoVoices ? ['latest', 'flash'] : ['latest']).flatMap((v) => ['a', 'b'].map((side) => ({
   line: l.id, voice: v, words: l.text, answer: side, lead: l[side].lead, speaker: l.speaker ?? voice,
   send: MODELS[v].text(l[side], l.text), options: { a: l.a.label, b: l.b.label },
 }))));
@@ -111,6 +114,7 @@ async function worker() {
           c.source = whole.replace('.wav', '-cut.wav');
           c.cut = await cutLead(whole, c.lead, c.words, c.source, transcribe);
         } else c.cut = { ok: plain(await transcribe(made.wav)) === plain(c.words) };
+        if (!c.cut.ok) (c.failed ??= []).push({ take: c.takes, why: c.cut.why ?? 'words' });
         if (c.cut.ok) { prepare(c.source, `${out}/${c.id}.m4a`); c.ok = true; }
         save();
       }

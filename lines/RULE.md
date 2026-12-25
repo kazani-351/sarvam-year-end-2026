@@ -73,3 +73,26 @@ Added on 2026-12-25, after the reading link was sent out and before anyone looke
 6. The two voices are shown side by side, because they speak the same lines. A gap between them can come from the voice or from how it was prompted.
 
 **Human round, only if a recording arrives by 12 noon IST on Dec 27.** One Hindi speaker records the 6 old test lines in both emotions, with the same lead sentences. The clips get the same cut, trim and loudness. After clip 24, when all 24 answers are saved, a listener may play 6 more: 3 by the person and 3 by the new model, one version of each line, shared out evenly. Anyone who heard the old clips skips it. The result is always shown apart from the main numbers and changes none of them. It is one person's acting on different lines, and the page says so. With no recording by then, there is no human round.
+
+## Takes, retakes and dropped lines, fixed before any final clip was made
+
+1. Each clip gets up to 3 takes. The first take that passes is kept.
+2. Only three faults fail a take, the same for both voices: Saaras does not hear exactly the words of the line, there is no pause to cut at, or words land on the wrong side of the cut. An error that returns no audio is not a take.
+3. A weak or wrong emotion, a nearly identical pair, or a warning about length, loudness or silence never causes a retake. Nearly identical pairs stay in and are listed. Trimming or loudness can only be changed for all clips at once, from the same recordings.
+4. A finished file that fails the word check is checked once more. If it fails again, that take has failed.
+5. Nobody listens to a final clip until all of them are made and the fingerprint of the answer key is committed.
+6. If all 3 takes of any clip fail, its whole line is dropped, for both voices and both emotions. It is not replaced, because nobody has read a new line. If more than 4 lines drop, we stop and say so. This takes the place of the earlier point about replacing a line.
+7. We publish the takes used by voice and emotion, the reason for each failed take, and the headline again using only lines where all four clips were first takes.
+
+### The order of counting
+
+1. Lines are dropped first. The set of lines is then final, before the first listener starts. No line is dropped after that.
+2. When the test closes, the lean of each remaining line is read off: from people if there are 8 or more counted readers, otherwise from the language model. Readings of dropped lines are ignored.
+3. Then the leaning lines are counted, among the remaining lines only. 8 or more: the planned headline. Fewer than 8: the fallback headline, on all remaining lines. The number stays 8 even if lines were dropped.
+4. The page says how many lines were dropped, and which.
+
+### Settings, and what a gap between the voices means
+
+1. Flash runs at 0.6, its documented default for temperature. Sarvam's API reference says this setting controls both randomness and expressiveness, and that higher values can introduce artifacts. The latest model ignores it, so nothing is sent there. Neither value is changed after this.
+2. This sentence stands right next to the headline: "Both voices spoke the same lines after the same lead sentence, but only Sarvam's latest TTS model was also given an emotion tag, because Bulbul v4 Flash has no documented emotion tags. Flash used its default expressiveness setting (0.6), which the latest model ignores. A gap between them shows what each voice does with the controls it offers, not which voice is better at emotion by itself."
+3. Not tested: the latest model with the lead sentence and no tag, and Flash at other settings.

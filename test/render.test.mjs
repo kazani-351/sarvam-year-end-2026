@@ -69,7 +69,7 @@ test('wrong words and chopped first words never pass, and stop after 3 takes', (
     assert.equal(r.status, 1);
     assert.match(r.stdout, /4 of 8 clips ready/);
     const bad = key(dir).filter((c) => c.line === 'F01');
-    assert.ok(bad.every((c) => !c.ok && c.takes === 3));
+    assert.ok(bad.every((c) => !c.ok && c.takes === 3 && c.failed.length === 3 && c.failed.every((f) => f.why === 'words')));
     assert.equal(files(dir).length, 4);
   }
 });

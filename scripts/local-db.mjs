@@ -25,13 +25,16 @@ const EMOTION = { happy: 'happy', angry: 'angry', fear: 'scared' };
 // Loads a rendered set and its private key into the clips table.
 export function loadSet(db, set, root = new URL('..', import.meta.url)) {
   const { lines } = JSON.parse(readFileSync(new URL(`lines/${set}.json`, root)));
-  const key = JSON.parse(readFileSync(new URL(`private/${set}/KEY.json`, root))).filter((c) => c.ok);
+  const all = JSON.parse(readFileSync(new URL(`private/${set}/KEY.json`, root)));
+  // If any version of a line failed, the whole line is dropped for both voices and both emotions.
+  const dropped = [...new Set(all.filter((c) => !c.ok).map((c) => c.line))].sort();
+  const key = all.filter((c) => !dropped.includes(c.line));
   const add = db.raw.prepare('INSERT OR REPLACE INTO clips (set_name,id,pos,file,line,words,voice,meaning,emotion_a,emotion_b,label_a,label_b,lean) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)');
   key.forEach((c, i) => {
     const l = lines.find((x) => x.id === c.line);
     add.run(set, c.id, i, `clips/${set}/${c.id}.m4a`, c.line, c.words, c.voice ?? 'latest', c.answer, EMOTION[l.a.tag], EMOTION[l.b.tag], l.a.label, l.b.label, l.lean ?? null);
   });
-  return key.length;
+  return { clips: key.length, dropped };
 }
 
 // The final lines with no sound, for the reading test. The table needs a meaning, but nothing uses it here.

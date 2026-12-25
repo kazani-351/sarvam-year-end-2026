@@ -1,9 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import site, { handle } from '../src/worker.js';
 import { plan } from '../src/plan.js';
 import { summarize, verdict, range, leanFromReaders } from '../src/stats.js';
-import { openDb, loadSample, loadReading } from '../scripts/local-db.mjs';
+import { openDb, loadSet, loadSample, loadReading } from '../scripts/local-db.mjs';
 
 function game(extra = {}, sample = { players: 0 }) {
   const DB = openDb();
@@ -235,4 +239,29 @@ test('after the site opens, only people with the private key are counted', async
   assert.deepEqual([await open({ mode: 'read' }, 'k=tok'), await open({ link: 'secret' }, 'k=tok')], ['read', 'invite']);
   const page = await site.fetch(new Request('https://x/?k=tok'), env);
   assert.match(page.headers.get('set-cookie'), /k=tok/);
+});
+
+test('a failed clip drops its whole line, and the game stays balanced with 23, 22 and 20 lines', async () => {
+  const { lines } = JSON.parse(readFileSync(new URL('../lines/final.json', import.meta.url)));
+  for (const failing of [['F03'], ['F03', 'F15'], ['F01', 'F02', 'F03', 'F04'], ['F01', 'F09', 'F14', 'F22']]) {
+    const dir = mkdtempSync(join(tmpdir(), 'drop-'));
+    mkdirSync(join(dir, 'private/final'), { recursive: true });
+    mkdirSync(join(dir, 'lines'));
+    writeFileSync(join(dir, 'lines/final.json'), JSON.stringify({ lines }));
+    const key = lines.flatMap((l) => ['latest', 'flash'].flatMap((voice) => ['a', 'b'].map((answer) => ({ id: `${l.id}${voice}${answer}`, line: l.id, words: l.text, voice, answer, ok: !(failing.includes(l.id) && voice === 'flash' && answer === 'b') }))));
+    writeFileSync(join(dir, 'private/final/KEY.json'), JSON.stringify(key));
+    const DB = openDb();
+    const left = 24 - failing.length;
+    assert.deepEqual(loadSet(DB, 'final', pathToFileURL(`${dir}/`)), { clips: left * 4, dropped: failing });
+    const clips = DB.raw.prepare('SELECT * FROM clips').all(), heard = new Map();
+    for (let n = 0; n < 12; n++) {
+      const p = plan(clips, { id: `p${n}`, slot: n % 4 });
+      assert.equal(new Set(p.map((c) => c.line)).size, left);
+      const latest = p.filter((c) => c.voice === 'latest').length;
+      assert.ok(Math.abs(latest - (left - latest)) <= 2);
+      p.forEach((c) => heard.set(c.id, (heard.get(c.id) ?? 0) + 1));
+    }
+    assert.equal(heard.size, left * 4);
+    assert.ok([...heard.values()].every((n) => n === 3));
+  }
 });

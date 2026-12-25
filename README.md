@@ -21,6 +21,10 @@ One listener, 12 test clips of Sarvam's latest TTS model, 6 lines each spoken in
 
 No human recording was tested. We planned to check first that people can understand these lines from a human voice, but no recording arrived. One of the compared voice models did that check instead, so it was partly judging itself. The limits we set because of that are in [lines/RULE.md](lines/RULE.md), written before any clip was made.
 
+Both voices spoke the same lines after the same lead sentence, but only Sarvam's latest TTS model was also given an emotion tag, because Bulbul v4 Flash has no documented emotion tags. Flash used its default expressiveness setting (0.6), which the latest model ignores. A gap between them shows what each voice does with the controls it offers, not which voice is better at emotion by itself.
+
+The lead sentence was added after the latest model scored 1 of 6 lines with the tag alone. Flash was not tested at different settings.
+
 ## Sarvam products used
 
 - **Text to speech** speaks every line. The emotion is set per clip.

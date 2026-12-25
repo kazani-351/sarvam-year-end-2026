@@ -16,18 +16,19 @@ export async function cutLead(file, lead, words, out, transcribe) {
     .filter((g) => g.start > 0.2 && length - g.end > 0.3)
     .sort((x, y) => Math.abs(x.end - expected) - Math.abs(y.end - expected)).slice(0, 3);
   const tried = [];
+  let why = 'no pause';
   for (const g of gaps) {
     // Stay inside the silence, up to 0.1 s before the line starts.
     const at = g.end - Math.min(0.1, g.size / 2);
     execFileSync('ffmpeg', ['-v', 'error', '-y', '-ss', String(at), '-i', file, '-c:a', 'pcm_s16le', out]);
     const after = await transcribe(readFileSync(out));
-    if (plain(after) !== plain(words)) { tried.push(after); continue; }
+    if (plain(after) !== plain(words)) { tried.push(after); if (why !== 'lead') why = 'words'; continue; }
     const headFile = out.replace('.wav', '-lead.wav');
     execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', file, '-t', String(g.start + Math.min(0.1, g.size / 2)), '-c:a', 'pcm_s16le', headFile]);
     const before = await transcribe(readFileSync(headFile));
     const last = plain(lead.trim().split(/\s+/).at(-1));
-    if (!plain(before).endsWith(last)) { tried.push(`lead: ${before}`); continue; }
+    if (!plain(before).endsWith(last)) { tried.push(`lead: ${before}`); why = 'lead'; continue; }
     return { ok: true, after, before, gap: g.size, at };
   }
-  return { ok: false, tried };
+  return { ok: false, why, tried };
 }
