@@ -21,3 +21,10 @@ A right answer should come from how the voice sounds, not from a shortcut.
 2. **Loudness and length.** For each pair of emotions, we ask if "the louder clip" or "the longer clip" is the same emotion on all 3 of its lines. That is flagged. It happens by luck 1 time in 4 for each check, so a flag is a warning and not proof.
 3. We also try to name the emotion of each clip from loudness or length alone, using a cut-off learned from the other lines. 10 or more of 12 right is flagged.
 4. Loudness and speed are also part of real emotion. So a flag leads to a change in how all clips are prepared, for every voice alike. It never removes an emotion.
+
+## The final 24 lines, fixed before any voice spoke them
+
+1. The lines, speakers and leads are in `final.json`. 12 lines pair happy with angry and 12 pair happy with scared.
+2. One male and one female speaker take 12 lines each, 6 from each pair. A line keeps its speaker for both emotions and both voice models. Speakers were drawn at random after matching lines by lean.
+3. Male and female speakers are never compared, because they speak different lines.
+4. 74 lines were scored to find these. Only 11 of all 74 were close to even (3 to 7 out of 10), and 4 of the final 24 lean fully one way. That is why every line is recorded in both emotions.
