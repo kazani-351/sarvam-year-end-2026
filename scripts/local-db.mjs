@@ -34,6 +34,14 @@ export function loadSet(db, set, root = new URL('..', import.meta.url)) {
   return key.length;
 }
 
+// The final lines with no sound, for the reading test. The table needs a meaning, but nothing uses it here.
+export function loadReading(db, root = new URL('..', import.meta.url)) {
+  const { lines } = JSON.parse(readFileSync(new URL('lines/final.json', root)));
+  const add = db.raw.prepare('INSERT OR REPLACE INTO clips (set_name,id,pos,file,line,words,voice,meaning,emotion_a,emotion_b,label_a,label_b,lean) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)');
+  lines.forEach((l, i) => add.run('read', `r${i + 1}`, i, '', l.id, l.text, 'none', 'a', EMOTION[l.a.tag], EMOTION[l.b.tag], l.a.label, l.b.label, null));
+  return lines.length;
+}
+
 // Made-up players on a made-up 96-clip set that borrows the control audio. Only for checking the results page.
 export function loadSample(db, { set = 'sample', players = 10, unfinished = 0, rate = { flash: 0.55, latest: 0.75 }, pull = 0.15, seed = 7 } = {}) {
   let s = seed;

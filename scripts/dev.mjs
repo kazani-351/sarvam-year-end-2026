@@ -7,7 +7,7 @@ import { mkdirSync } from 'node:fs';
 import { extname, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import site from '../src/worker.js';
-import { openDb, loadSet, loadSample } from './local-db.mjs';
+import { openDb, loadSet, loadSample, loadReading } from './local-db.mjs';
 
 const { PORT = '8791', GAME_SET = 'control', DB_FILE } = process.env;
 const root = fileURLToPath(new URL('../public', import.meta.url));
@@ -20,6 +20,7 @@ if (SAMPLE_PLAYERS) {
   loadSample(db, { players: Number(SAMPLE_PLAYERS) });
   env = { ...env, GAME_SET: 'sample', SAMPLE: '1', CLOSES_AT: '2026-01-01T00:00:00Z' };
 } else loadSet(db, GAME_SET);
+if (env.READ_SET) loadReading(db);
 
 env.ASSETS = {
   async fetch(request) {

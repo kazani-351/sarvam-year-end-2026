@@ -10,10 +10,20 @@ function seeded(text) {
   };
 }
 
+function shuffled(list, seed) {
+  const random = seeded(seed);
+  for (let i = list.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [list[i], list[j]] = [list[j], list[i]];
+  }
+  return list;
+}
+
 export function plan(clips, session, rounds = 1) {
   const voices = [...new Set(clips.map((c) => c.voice))].sort();
   if (voices.length === 1) {
     const inOrder = [...clips].sort((x, y) => x.pos - y.pos);
+    if (session.link?.startsWith('read')) return shuffled(inOrder, session.id);
     return Array.from({ length: rounds }, () => inOrder).flat();
   }
   // Two voices: each line once. Four players in a row cover all 4 versions of every line.
@@ -24,10 +34,5 @@ export function plan(clips, session, rounds = 1) {
     const cell = (i + session.slot) % 4;
     return versions.find((c) => c.voice === voices[cell >> 1] && c.meaning === 'ab'[cell & 1]);
   });
-  const random = seeded(session.id);
-  for (let i = picked.length - 1; i > 0; i--) {
-    const j = Math.floor(random() * (i + 1));
-    [picked[i], picked[j]] = [picked[j], picked[i]];
-  }
-  return picked;
+  return shuffled(picked, session.id);
 }

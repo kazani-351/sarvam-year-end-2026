@@ -40,3 +40,4 @@ td { font-variant-numeric: tabular-nums; }
 .tools > * { width: auto; }
 .button { display: inline-flex; align-items: center; min-height: 52px; padding: 10px 14px; border: 2px solid var(--edge); border-radius: 12px; background: var(--card); font-weight: 600; text-decoration: none; }
 pre { white-space: pre-wrap; font: 15px/1.5 ui-monospace, monospace; }
+.options { display: grid; gap: 10px; }

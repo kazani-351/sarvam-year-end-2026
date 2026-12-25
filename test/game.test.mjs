@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import site, { handle } from '../src/worker.js';
 import { plan } from '../src/plan.js';
-import { summarize, verdict, range } from '../src/stats.js';
-import { openDb, loadSample } from '../scripts/local-db.mjs';
+import { summarize, verdict, range, leanFromReaders } from '../src/stats.js';
+import { openDb, loadSample, loadReading } from '../scripts/local-db.mjs';
 
 function game(extra = {}, sample = { players: 0 }) {
   const DB = openDb();
@@ -144,4 +144,74 @@ test('a flood of public sessions does not lock out invited players', async () =>
   env.DB.raw.exec("WITH RECURSIVE c(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM c WHERE i < 5000) INSERT INTO sessions SELECT 'flood-' || i, 'sample', 'public', 0, 'computer', 0 FROM c");
   assert.equal((await call(env, 'session', {})).status, 503);
   assert.equal((await call(env, 'session', { link: 'secret' })).status, 200);
+});
+
+function readGame(extra = {}) {
+  const env = game({ READ_SET: 'read', READ_FOR: 'sample', ...extra });
+  loadReading(env.DB);
+  return env;
+}
+async function readAll(env, choose, picks = ['चाय', 'सुबह'], lines = 24) {
+  const s = await call(env, 'session', { mode: 'read' });
+  await call(env, 'check', { session: s.session, picks });
+  for (let pos = 0; pos < lines; pos++) await call(env, 'answer', { session: s.session, pos, choice: choose(s.clips[pos].words) });
+  return s;
+}
+
+test('the reading test shows 24 lines in different orders, with no clip and no answer', async () => {
+  const env = readGame({ REVEAL: '1' });
+  const a = await call(env, 'session', { mode: 'read' }), b = await call(env, 'session', { mode: 'read' });
+  assert.equal(new Set(a.clips.map((c) => c.words)).size, 24);
+  assert.notDeepEqual(a.clips, b.clips);
+  assert.ok(a.clips.every((c) => c.file === ''));
+  assert.equal(a.check.length, 2);
+  assert.equal((await call(env, 'answer', { session: a.session, pos: 0, choice: 'a' })).text, '{"saved":true}');
+  assert.deepEqual((await call(env, 'session', { mode: 'read', session: a.session })).clips, a.clips);
+});
+
+test('readers and listeners stay separate', async () => {
+  const env = readGame();
+  const link = (id) => env.DB.raw.prepare('SELECT link FROM sessions WHERE id = ?').get(id).link;
+  const reader = await call(env, 'session', { mode: 'read' });
+  const listener = await call(env, 'session', { link: 'secret' });
+  assert.deepEqual([link(reader.session), link(listener.session)], ['read', 'invite']);
+  assert.equal(link((await call(env, 'session', { link: 'secret', other: reader.session })).session), 'public');
+  assert.equal(link((await call(env, 'session', { mode: 'read', other: listener.session })).session), 'read-seen');
+  const now = { ...env, READ_FOR: 'final' }; // the live setting while an older set is playing
+  assert.equal(link((await call(now, 'session', { link: 'secret', other: reader.session })).session), 'invite');
+  assert.equal(link((await call(now, 'session', { mode: 'read', other: listener.session })).session), 'read');
+});
+
+test('the Hindi questions count once, are checked on the server, and leave people out of the results', async () => {
+  const env = game({ CHECK: '1', CLOSES_AT: '2030-01-01T00:00:00Z' });
+  const ids = [];
+  for (const picks of [['चाय', 'सुबह'], ['चाय', 'पानी'], null]) {
+    const s = await call(env, 'session', { link: 'secret' });
+    ids.push(s.session);
+    if (picks) await call(env, 'check', { session: s.session, picks });
+    await call(env, 'answer', { session: s.session, pos: 0, choice: 'a' });
+  }
+  await call(env, 'check', { session: ids[1], picks: ['चाय', 'सुबह'] });
+  assert.equal((await call(env, 'step', { session: ids[2], step: 'check', pos: 1 })).status, 400);
+  assert.equal((await call(env, 'session', { session: ids[0] })).check, undefined);
+  const r = await call(env, 'results', undefined, Date.parse('2030-01-02'));
+  assert.deepEqual([r.players, r.left_out, r.voices.reduce((n, v) => n + v.total, 0)], [1, 2, 1]);
+});
+
+test('a line leans at 80% of readers, and "either" counts against it', () => {
+  const say = (line, a, b, x) => [...'a'.repeat(a), ...'b'.repeat(b), ...'x'.repeat(x)].map((choice) => ({ line, choice }));
+  const lean = leanFromReaders([...say('1', 8, 2, 0), ...say('2', 7, 3, 0), ...say('3', 0, 8, 2), ...say('4', 7, 0, 3), ...say('5', 1, 7, 0), ...say('6', 2, 6, 0)]);
+  assert.deepEqual([...lean.values()], [1, 0.5, 0, 0.5, 0, 0.5]);
+});
+
+test('people decide the lean only from 8 readers who finished and passed', async () => {
+  const env = readGame({ CLOSES_AT: '2030-01-01T00:00:00Z' });
+  const late = Date.parse('2030-01-02');
+  const source = async () => { const r = await call(env, 'results', undefined, late); return [r.readers, r.lean_from]; };
+  for (let i = 0; i < 7; i++) await readAll(env, () => 'a');
+  await readAll(env, () => 'a', ['जूता', 'सुबह']);
+  await readAll(env, () => 'a', undefined, 23);
+  assert.deepEqual(await source(), [7, 'model']);
+  await readAll(env, () => 'a');
+  assert.deepEqual(await source(), [8, 'people']);
 });

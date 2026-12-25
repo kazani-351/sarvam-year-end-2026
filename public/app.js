@@ -1,6 +1,9 @@
 const $ = (id) => document.getElementById(id);
 const link = new URLSearchParams(location.search).get('l') ?? '';
-const STORE = 'matlab-game';
+// ?r=1 is the reading test: the same lines and buttons with no sound.
+const reading = new URLSearchParams(location.search).get('r') === '1';
+const STORE = reading ? 'matlab-read' : 'matlab-game';
+const OTHER = reading ? 'matlab-game' : 'matlab-read';
 const AHEAD = 3;
 const audio = new Audio();
 const loaded = new Map();
@@ -8,6 +11,17 @@ let state = { session: null, pending: [] };
 try { state = { ...state, ...JSON.parse(localStorage.getItem(STORE)) }; } catch { /* start fresh */ }
 const keep = () => { try { localStorage.setItem(STORE, JSON.stringify(state)); } catch { /* private mode: keep playing */ } };
 
+let other;
+try { other = JSON.parse(localStorage.getItem(OTHER))?.session; } catch { /* nothing saved */ }
+if (reading) {
+  $('hook').textContent = 'Sirf padho. Koi awaaz nahi.';
+  $('how').textContent = 'Har line padho aur batao: bolne wala kaise bola hoga?';
+  $('ask').textContent = 'Kaise bola hoga?';
+  $('listen').hidden = true;
+  document.querySelector('[data-pick=x]').textContent = 'Kuch bhi ho sakta hai';
+}
+
+let check = null;
 let clips = [], pos = 0, sending = false, retry = 0, closed = false;
 
 async function api(path, body) {
@@ -61,6 +75,7 @@ const picks = () => document.querySelectorAll('[data-pick]');
 function show() {
   const done = pos >= clips.length;
   $('start').hidden = true;
+  $('check').hidden = true;
   $('play').hidden = done || closed;
   $('end').hidden = !done || closed;
   $('closed').hidden = !closed;
@@ -74,9 +89,9 @@ function show() {
   $('choices').hidden = false;
   for (const b of picks()) {
     if (clip[b.dataset.pick]) b.textContent = clip[b.dataset.pick];
-    b.disabled = true;
+    b.disabled = !reading;
   }
-  clips.slice(pos, pos + 1 + AHEAD).forEach((c) => load(c).catch(() => {}));
+  if (!reading) clips.slice(pos, pos + 1 + AHEAD).forEach((c) => load(c).catch(() => {}));
 }
 
 async function listen() {
@@ -121,7 +136,28 @@ function forward() {
   show();
 }
 
-$('go').onclick = () => { step('start'); show(); };
+// Two easy Hindi questions. The server checks them.
+async function ask() {
+  $('start').hidden = true;
+  $('check').hidden = false;
+  const chosen = [];
+  for (const { q, choices } of check) {
+    $('question').textContent = q;
+    chosen.push(await new Promise((done) => {
+      $('options').replaceChildren(...choices.map((c) => Object.assign(document.createElement('button'), { textContent: c, onclick: () => done(c) })));
+    }));
+  }
+  $('options').replaceChildren();
+  for (;;) {
+    try { await api('check', { picks: chosen }); break; } catch {
+      $('msg').textContent = 'Signal nahi hai. Dobara koshish ho rahi hai.';
+      await new Promise((r) => setTimeout(r, 3000));
+    }
+  }
+  check = null;
+  show();
+}
+$('go').onclick = () => { step('start'); if (check) ask(); else show(); };
 $('listen').onclick = listen;
 $('next').onclick = forward;
 for (const b of picks()) b.onclick = () => pick(b.dataset.pick);
@@ -129,11 +165,12 @@ for (const b of picks()) b.onclick = () => pick(b.dataset.pick);
 async function open() {
   $('go').disabled = true;
   try {
-    const game = await api('session', { link });
+    const game = await api('session', { link, other, ...(reading && { mode: 'read' }) });
     if (game.session !== state.session) state = { session: game.session, pending: [] };
     state.pending = state.pending.filter((p) => p.pos >= game.next);
     keep();
     clips = game.clips;
+    check = game.check ?? null;
     pos = game.next + state.pending.length;
     $('bar').max = clips.length;
     $('go').disabled = false;

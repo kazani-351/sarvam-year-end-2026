@@ -1,5 +1,5 @@
 // Turns saved answers into the results page. The limits below were set before anyone played.
-export const MIN_FOR_VOICES = 6, MIN_FOR_EMOTIONS = 20, MIN_PER_CLIP = 3;
+export const MIN_FOR_VOICES = 6, MIN_FOR_EMOTIONS = 20, MIN_PER_CLIP = 3, MIN_READERS = 8;
 
 const mean = (a) => a.reduce((x, y) => x + y, 0) / a.length;
 
@@ -13,6 +13,20 @@ export function range(values, z = 1.96) {
   const sd = Math.sqrt(values.reduce((s, v) => s + (v - m) ** 2, 0) / (n - 1));
   const e = tLimit(z, n - 1) * sd / Math.sqrt(n);
   return { mid: m, low: m - e, high: m + e, clear: m - e > 0 || m + e < 0 };
+}
+
+// Which way the words lean, from people who read the lines with no sound. 1 = happy, 0 = the other, 0.5 = even.
+export function leanFromReaders(answers) {
+  const lines = new Map();
+  for (const { line, choice } of answers) {
+    const n = lines.get(line) ?? { a: 0, b: 0, x: 0 };
+    n[choice]++;
+    lines.set(line, n);
+  }
+  return new Map([...lines].map(([line, n]) => {
+    const need = 0.8 * (n.a + n.b + n.x) - 1e-9;
+    return [line, n.a >= need ? 1 : n.b >= need ? 0 : 0.5];
+  }));
 }
 
 // answers: [{ session, clip, choice }]. finished: Set of session ids that answered everything.

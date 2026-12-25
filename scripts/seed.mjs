@@ -1,12 +1,13 @@
 // Writes the SQL that fills the live clips table. The file holds the answer key, so it stays in private/.
-// Usage: node scripts/seed.mjs control
-import { readFileSync, writeFileSync } from 'node:fs';
-import { openDb, loadSet } from './local-db.mjs';
+// Usage: node scripts/seed.mjs control, or: node scripts/seed.mjs read
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { openDb, loadSet, loadReading } from './local-db.mjs';
 
 const set = process.argv[2];
 if (!set) throw Error('Give a set name, for example control');
 const db = openDb();
-const n = loadSet(db, set);
+const n = set === 'read' ? loadReading(db) : loadSet(db, set);
+mkdirSync(`private/${set}`, { recursive: true });
 const q = (v) => (v === null ? 'NULL' : typeof v === 'number' ? v : `'${String(v).replaceAll("'", "''")}'`);
 const rows = db.raw.prepare('SELECT * FROM clips ORDER BY pos').all();
 const schema = readFileSync(new URL('../schema.sql', import.meta.url), 'utf8').replace(/--.*$/gm, '');

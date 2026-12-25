@@ -23,6 +23,9 @@
     "GAME_SET": "lead",
     "ROUNDS": "1",
     // Marks new listeners. It is not a secret: the site is behind the lock.
-    "INVITE": "new"
+    "INVITE": "new",
+    // The reading test (?r=1) shows the final lines with no sound.
+    "READ_SET": "read",
+    "READ_FOR": "final"
   }
 }
