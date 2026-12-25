@@ -1,0 +1,23 @@
+# Rules for the control test
+
+Written on 2026-12-25, before any control clip was made or heard.
+
+**What it is.** 6 lines, each spoken twice with exactly the same words and a different emotion. One listener. A line counts only if both of its clips are right. "Can't tell" is wrong.
+
+**Why a voice model and not a person.** A human recording was planned as the control. None arrived. A Sarvam voice model that is also in the final comparison stands in for it. That is weaker, and these rules limit the damage.
+
+1. The result decides only whether the game goes ahead. It never decides which lines, emotions or voices are kept.
+2. The emotion pairs in the final game are fixed now: happy or angry, and happy or scared. Neither is dropped or added because of how a voice did.
+3. The final lines are new. They are chosen and committed before anyone hears any voice speak them. After that, a line is replaced only if a clip gets the words wrong, and then for every voice.
+4. 5 or 6 lines right: at least one voice can make these meanings clear, so the game goes ahead.
+5. 4 lines right: unclear. A second person listens.
+6. 0 to 3 lines right: this does not show whether the lines or the voice failed. It is reported that way.
+
+## Shortcut check, also fixed before any clip was made
+
+A right answer should come from how the voice sounds, not from a shortcut.
+
+1. **Wording.** A language model reads each line with no audio and picks an emotion 10 times, with the two choices in both orders. A line is flagged if it picks the same emotion 8 or more times.
+2. **Loudness and length.** For each pair of emotions, we ask if "the louder clip" or "the longer clip" is the same emotion on all 3 of its lines. That is flagged. It happens by luck 1 time in 4 for each check, so a flag is a warning and not proof.
+3. We also try to name the emotion of each clip from loudness or length alone, using a cut-off learned from the other lines. 10 or more of 12 right is flagged.
+4. Loudness and speed are also part of real emotion. So a flag leads to a change in how all clips are prepared, for every voice alike. It never removes an emotion.

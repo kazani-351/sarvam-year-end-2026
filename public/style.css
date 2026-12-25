@@ -1,0 +1,21 @@
+:root { --bg: #fbf3e4; --ink: #23180f; --mute: #6b5847; --card: #fffaf0; --edge: #23180f; --go: #c8321f; --on-go: #fff; }
+@media (prefers-color-scheme: dark) { :root { --bg: #1b1410; --ink: #f8ecd9; --mute: #c4ae97; --card: #2a1f18; --edge: #8a7260; --go: #ff8a6b; --on-go: #23180f; } }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 18px/1.5 system-ui, sans-serif; }
+main { max-width: 30rem; margin: 0 auto; padding: 16px; }
+header { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+h1 { font-size: 1.1rem; margin: 0; }
+header p { margin: 0; color: var(--mute); font-variant-numeric: tabular-nums; }
+progress { width: 100%; height: 8px; margin: 10px 0 20px; accent-color: var(--go); }
+.big { font-size: 1.9rem; line-height: 1.2; font-weight: 700; margin: 0 0 8px; }
+.line { font: 700 2.3rem/1.35 "Kohinoor Devanagari", "Noto Sans Devanagari", system-ui, sans-serif; text-align: center; margin: 8px 0 16px; }
+.ask { margin: 16px 0 8px; color: var(--mute); }
+button { font: inherit; font-weight: 600; min-height: 52px; width: 100%; padding: 10px 14px; border: 2px solid var(--edge); border-radius: 12px; background: var(--card); color: var(--ink); cursor: pointer; }
+button.main { background: var(--go); border-color: var(--go); color: var(--on-go); }
+button.quiet { border-color: transparent; background: none; color: var(--mute); grid-column: 1 / -1; }
+button:disabled { opacity: .45; cursor: default; }
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+.choices { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+textarea { width: 100%; font: 16px/1.5 ui-monospace, monospace; padding: 10px; border: 2px solid var(--edge); border-radius: 12px; background: var(--card); color: var(--ink); margin-bottom: 10px; }
+#msg { min-height: 1.5em; color: var(--go); }

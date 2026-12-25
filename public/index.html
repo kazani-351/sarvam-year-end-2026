@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="hi-Latn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Matlab Kya Tha?</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <header><h1>Matlab Kya Tha?</h1><p id="count" aria-live="polite"></p></header>
+  <progress id="bar" value="0" max="1" aria-label="Kitna ho gaya"></progress>
+
+  <section id="start">
+    <p class="big">Shabd wahi. Matlab alag.</p>
+    <p>Ek line suno. Bolne wale ka matlab awaaz se pehchano.</p>
+    <button id="go" class="main">Shuru karo</button>
+  </section>
+
+  <section id="play" hidden>
+    <p id="words" class="line" lang="hi"></p>
+    <button id="listen" class="main">Suno</button>
+    <p class="ask">Kaise bola?</p>
+    <div class="choices">
+      <button data-pick="a"></button>
+      <button data-pick="b"></button>
+      <button data-pick="x" class="quiet">Pata nahi chala</button>
+    </div>
+  </section>
+
+  <section id="end" hidden>
+    <p class="big">Ho gaya!</p>
+    <p>Tumhare jawab:</p>
+    <textarea id="code" readonly rows="3" aria-label="Tumhare jawab"></textarea>
+    <button id="copy" class="main">Copy karo</button>
+  </section>
+
+  <p id="msg" role="alert"></p>
+</main>
+<script type="module" src="app.js"></script>
+</body>
+</html>
