@@ -50,3 +50,13 @@ A pair of clips that is nearly identical in pitch, length and loudness is report
 Added on 2026-12-25, before anyone looked at a score from the lead sentence clips.
 
 The 96 final clips are made anyway, with the same method, and nobody looks at the partial scores first. The README will say that this check was not finished. If the test says stop, no final clips are made with this method, and we publish what we learned with the test clips.
+
+## Which way the words lean: the reading test, fixed before anyone read or heard the final lines
+
+1. Readers see the 24 final lines with no sound, in random order, and pick one of the two emotions or "Kuch bhi ho sakta hai" (it could be either).
+2. Readers and listeners are different people. Someone who has heard the final lines does not count as a reader, and someone who has read them does not count as a listener. The site checks this by browser, so it cannot catch a person who changes phones.
+3. Only readers who finish all 24 lines and get two easy Hindi questions right are counted.
+4. A line leans toward an emotion if at least 80% of counted readers picked it. "It could be either" counts against leaning. Every other line is "even".
+5. This needs at least 8 readers when the test closes. With fewer, the language model's readings in `final.json` are used and the results page says so: under 25% or over 75% is a lean.
+6. The source is chosen by the number of readers only, never by which one gives the better headline.
+7. Headline number, for each voice: on lines that lean, in the version where the voice goes against the words, how often listeners picked the voice's emotion. "Can't tell" counts as no.
