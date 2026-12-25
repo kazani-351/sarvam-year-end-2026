@@ -1,6 +1,6 @@
 // Checks a finished set before anyone hears it. Usage: SARVAM_API_KEY=... node scripts/check.mjs final [--no-words]
 // 1. Every finished file says exactly its line (Saaras) and starts in silence, so no first word is chopped.
-// 2. The two emotions of a line really differ in pitch, length or loudness.
+// 2. The two emotions of a line really differ in pitch or length, as a listener hears them.
 // 3. Length, loudness or silence alone does not give the emotion away.
 import { readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
@@ -74,15 +74,18 @@ for (const [name, two] of [...pairs].sort()) {
   if (two.length !== 2) continue;
   const [a, b] = two.sort((x, y) => x.answer.localeCompare(y.answer)).map((c) => c.raw);
   const pitch = a.hz && b.hz ? 12 * Math.log2(b.hz / a.hz) : NaN, length = 100 * (b.length / a.length - 1), loudness = b.loudness - a.loudness;
-  const twin = Math.abs(pitch) < 1 && Math.abs(length) < 5 && Math.abs(loudness) < 1;
+  // Loudness is shown but never counts: every finished clip has the same loudness, so a listener can't hear it.
+  const twin = Math.abs(pitch) < 1 && Math.abs(length) < 5;
   if (twin) twins++;
-  console.log(`${twin ? 'NEARLY IDENTICAL ' : ''}${name}: pitch ${pitch.toFixed(1)} semitones, length ${length.toFixed(0)}%, loudness ${loudness.toFixed(1)} dB`);
+  console.log(`${twin ? 'NEARLY IDENTICAL ' : ''}${name}: pitch ${pitch.toFixed(1)} semitones, length ${length.toFixed(0)}%, loudness before levelling ${loudness.toFixed(1)} dB`);
 }
 console.log(`${twins} nearly identical pairs`);
 
 // Guess each clip from one number, with a cut-off learned from the other lines only.
-for (const voice of new Set(clips.map((c) => c.voice ?? 'latest'))) for (const what of ['length', 'loudness', 'before', 'after']) {
+for (const voice of new Set(clips.map((c) => c.voice ?? 'latest'))) for (const [what, audible] of [['length', 0], ['loudness', 1], ['before', 0.1], ['after', 0.1]]) {
   const mine = clips.filter((c) => (c.voice ?? 'latest') === voice);
+  // A difference nobody can hear can't give anything away: under 1 dB, or under 0.1 s of silence.
+  const all = mine.map((c) => c.done[what]), spread = Math.max(...all) - Math.min(...all);
   let right = 0;
   for (const c of mine) {
     const rest = mine.filter((d) => d.line !== c.line && d.options.b === c.options.b);
@@ -91,6 +94,7 @@ for (const voice of new Set(clips.map((c) => c.voice ?? 'latest'))) for (const w
   }
   // 5% of pure luck: about half plus 1.64 standard deviations.
   const limit = Math.ceil(mine.length / 2 + 1.64 * Math.sqrt(mine.length) / 2);
-  console.log(`${right >= limit ? 'WARNING ' : ''}${voice}: ${what} alone guesses ${right} of ${mine.length} (warning from ${limit})`);
+  const heard = spread >= audible;
+  console.log(`${right >= limit && heard ? 'WARNING ' : ''}${voice}: ${what} alone guesses ${right} of ${mine.length} (warning from ${limit})${heard ? '' : ', but the difference is too small to hear'}`);
 }
 process.exitCode = bad ? 1 : 0;

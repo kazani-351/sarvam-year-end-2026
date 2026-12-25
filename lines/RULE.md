@@ -78,7 +78,7 @@ Added on 2026-12-25, after the reading link was sent out and before anyone looke
 
 1. Each clip gets up to 3 takes. The first take that passes is kept.
 2. Only three faults fail a take, the same for both voices: Saaras does not hear exactly the words of the line, there is no pause to cut at, or words land on the wrong side of the cut. An error that returns no audio is not a take.
-3. A weak or wrong emotion, a nearly identical pair, or a warning about length, loudness or silence never causes a retake. Nearly identical pairs stay in and are listed. Trimming or loudness can only be changed for all clips at once, from the same recordings.
+3. A weak or wrong emotion, a nearly identical pair, or a warning about length, loudness or silence never causes a retake. Nearly identical pairs stay in and are listed. Nearly identical means less than 1 semitone apart in middle pitch and less than 5% apart in length. Loudness does not count, because every finished clip is set to the same loudness. Trimming or loudness can only be changed for all clips at once, from the same recordings.
 4. A finished file that fails the word check is checked once more. If it fails again, that take has failed.
 5. Nobody listens to a final clip until all of them are made and the fingerprint of the answer key is committed.
 6. If all 3 takes of any clip fail, its whole line is dropped, for both voices and both emotions. It is not replaced, because nobody has read a new line. If more than 4 lines drop, we stop and say so. This takes the place of the earlier point about replacing a line.
