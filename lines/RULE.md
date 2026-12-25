@@ -44,3 +44,9 @@ The first draft of this rule needed 5 of 6 lines right from one listener. We che
 How often this rule is wrong, by simulation: guessing passes 2% of the time, or 7% if the player works out second clips from first ones. Always following the words never passes. A voice understood 70% of the time is stopped 25% of the time, and one understood 80% is stopped 2% of the time.
 
 A pair of clips that is nearly identical in pitch, length and loudness is reported before anyone scores it, but it stays in the count.
+
+### If fewer than 3 new listeners finish by 9 PM IST on Dec 26
+
+Added on 2026-12-25, before anyone looked at a score from the lead sentence clips.
+
+The 96 final clips are made anyway, with the same method, and nobody looks at the partial scores first. The README will say that this check was not finished. If the test says stop, no final clips are made with this method, and we publish what we learned with the test clips.
