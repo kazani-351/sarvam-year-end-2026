@@ -7,7 +7,8 @@ const $ = (id) => document.getElementById(id);
 const name = (v) => VOICES[v] ?? v;
 const of = (c) => (c.total ? `${c.right} of ${c.total}` : 'no answers');
 const people = (n) => `${n} ${n === 1 ? 'person' : 'people'}`;
-const points = (x) => Math.round(Math.abs(x) * 100);
+const signed = (x) => Math.round(Math.max(-1, Math.min(1, x)) * 100); // a range can't go past 100 points
+const points = (x) => Math.abs(signed(x));
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 
 const DISCLOSURE = "Both voices spoke the same lines after the same lead sentence, but only Sarvam's latest TTS model was also given an emotion tag, because Bulbul v4 Flash has no documented emotion tags. Flash used its default expressiveness setting (0.6), which the latest model ignores. A gap between them shows what each voice does with the controls it offers, not which voice is better at emotion by itself.";
@@ -31,12 +32,13 @@ function blocks(d) {
   // Each voice gets its own answer, by the rule "Each voice is judged on its own" in lines/RULE.md.
   const answer = (v) => {
     const n = H.against.net.find((x) => x.voice === v);
-    if (!n.won) return ' Too few people finished to say which won.';
-    const between = `Following the voice minus following the words: ${Math.round(n.range.mid * 100)} points, likely between ${Math.round(n.range.low * 100)} and ${Math.round(n.range.high * 100)}.`;
+    if (!n.won) return ' Too few people who finished heard this voice on these lines to say which won.';
+    const between = `Following the voice minus following the words: ${signed(n.range.mid)} points, likely between ${signed(n.range.low)} and ${signed(n.range.high)}.`;
     return ` ${{ voice: 'So this voice beat its words.', words: 'So the words beat this voice.', unclear: "We can't say which won." }[n.won]} ${between}`;
   };
+  // The fallback headline must not say that a voice beat its words, so it shows the counts alone.
   const beat = () => {
-    for (const v of H.against.voices) out.push({ bar: v.total ? v.voice_won / v.total : 0, label: name(v.voice), text: v.total ? `Listeners followed the voice ${v.voice_won} of ${v.total} times. They followed the words ${times(v.words_won)} and couldn't tell ${times(v.cant_tell)}.${answer(v.voice)}` : 'No answers.' });
+    for (const v of H.against.voices) out.push({ bar: v.total ? v.voice_won / v.total : 0, label: name(v.voice), text: v.total ? `Listeners followed the voice ${v.voice_won} of ${v.total} times. They followed the words ${times(v.words_won)} and couldn't tell ${times(v.cant_tell)}.${H.kind === 'against' ? answer(v.voice) : ''}` : 'No answers.' });
   };
   const shifted = () => {
     for (const v of H.shift.voices) out.push({ bar: Math.max(0, v.moved ?? 0), label: name(v.voice), text: `Answers moved ${moved(v.moved)} with the voice.` });
@@ -45,7 +47,7 @@ function blocks(d) {
   h('Can an AI voice beat its own words?');
   // The first check in lines/RULE.md. It comes before any other number.
   const checks = H.shift.voices, passed = checks.filter((v) => v.carries), untested = checks.some((v) => v.carries === null);
-  const spread = (v) => `${name(v.voice)}: ${Math.round(v.moved * 100)} points, likely between ${Math.round(v.range.low * 100)} and ${Math.round(v.range.high * 100)}`;
+  const spread = (v) => `${name(v.voice)}: ${signed(v.moved)} points, likely between ${signed(v.range.low)} and ${signed(v.range.high)}`;
   const nothing = !untested && !passed.length;
   if (untested) p('Too few people finished to tell whether the voices got any emotion across at all. Fewer than 6 finished, so these are counts and not a finding.');
   else {
@@ -63,6 +65,7 @@ function blocks(d) {
     p(`The words of only ${H.leaning} of ${lines(H.lines)} pointed clearly to one emotion, so this number uses all ${H.lines}. It is the share of answers that said happy when the voice was happy, minus the share that said happy when it was not. At 0 the answers ignored the voice. At 100 they followed it every time.`);
     shifted();
   }
+  if (d.players > d.finished) p(`The counts include ${people(d.players - d.finished)} who stopped early. The likely ranges use only the ${d.finished} who finished.`);
   p('Someone who guessed between the two emotions would follow the voice about half the time.');
   p("We don't know how often they would follow a person on these lines.");
   if (d.voices.length === 2) p(DISCLOSURE);
@@ -145,7 +148,7 @@ function blocks(d) {
       const [win, lose] = g.mid > 0 ? [g.first, g.second] : [g.second, g.first], [near, far] = [points(g.low), points(g.high)].sort((x, y) => x - y);
       p(`${name(win)} was understood more often than ${name(lose)} on these clips. The gap is likely between ${near} and ${far} points.`);
     } else p(`With ${people(d.finished)} we can't say which voice was understood more often. The likely range runs from ${points(g.low)} points in favour of ${name(g.second)} to ${points(g.high)} points in favour of ${name(g.first)}.`);
-    p('A test this small only shows big gaps. In a simulation with 12 listeners, a true gap of about 20 points was found 8 times in 10, and smaller gaps were often missed.');
+    if (d.finished < 20) p('A test this small only shows big gaps. In a simulation with 12 listeners, a true gap of about 20 points was found 8 times in 10, and smaller gaps were often missed.');
   }
 
   h("What this can't show");

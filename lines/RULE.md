@@ -130,7 +130,7 @@ Added on 2026-12-25, for the final game. Everyone gets a link with their own cod
 
 Added on 2026-12-26, after the 96 final clips were made and before anyone listened to one. This changes how the results are read. It does not change the lines, the clips, who counts or how answers are counted.
 
-**Why.** We simulated the test with made-up listeners, using the real clip assignment and the real statistics (`scripts/power.mjs`). With 12 listeners, the gap between the two voices on the headline number would have to be about 35 points to be found 8 times in 10. A smaller gap would usually be missed. So a contest between the voices is a question this test can rarely answer. How alike the answers of one listener are is a guess in that simulation, because nobody had played yet.
+**Why.** We simulated the test with made-up listeners, using the real clip assignment and the real statistics (`scripts/power.mjs`). With 12 listeners and the 13 leaning lines the language model found, the gap between the two voices on the headline number would have to be about 35 points or more to be found 8 times in 10. With fewer leaning lines it would have to be bigger. A smaller gap would usually be missed. So a contest between the voices is a question this test can rarely answer. How alike the answers of one listener are is a guess in that simulation, because nobody had played yet.
 
 1. The question "Can an AI voice beat its own words?" gets a separate answer for each voice.
 2. The first check comes first, unchanged.

@@ -28,6 +28,8 @@ const MODELS = {
 const twoVoices = lines.every((l) => l.speaker);
 // ONLY=flash or ONLY=latest makes one voice, for testing. The final set always gets both.
 if (ONLY && (set === 'final' || !twoVoices || !MODELS[ONLY])) throw Error('ONLY works for test sets where every line names a speaker');
+const onlyLines = ONLY_LINES?.split(',');
+if (onlyLines?.some((id) => !lines.some((l) => l.id === id))) throw Error('ONLY_LINES names a line that is not in this file');
 const wanted = lines.flatMap((l) => (ONLY ? [ONLY] : twoVoices ? ['latest', 'flash'] : ['latest']).flatMap((v) => ['a', 'b'].map((side) => ({
   line: l.id, voice: v, words: l.text, answer: side, lead: l[side].lead, speaker: l.speaker ?? voice,
   send: MODELS[v].text(l[side], l.text), options: { a: l.a.label, b: l.b.label },
@@ -95,9 +97,7 @@ async function transcribe(wav) {
 }
 
 const total = () => clips.reduce((n, c) => n + c.sent, 0);
-const now = ONLY_LINES?.split(',');
-if (now?.some((id) => !lines.some((l) => l.id === id))) throw Error('ONLY_LINES names a line that is not in this file');
-const problems = [], queue = clips.filter((c) => !c.ok && (!now || now.includes(c.line)));
+const problems = [], queue = clips.filter((c) => !c.ok && (!onlyLines || onlyLines.includes(c.line)));
 async function worker() {
   for (let c; (c = queue.shift());) {
     try {
