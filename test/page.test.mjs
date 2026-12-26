@@ -32,6 +32,7 @@ test('each voice is judged by itself, and the one comparison comes last', async 
   assert.match(text, /latest TTS model:\*\* Listeners followed the voice .* On these 16 lines, this voice beat its words\./);
   assert.match(text, /Flash:\*\* Listeners followed the voice 0 of .* On these 16 lines, the words beat this voice\./);
   assert.match(text, /not between lines\. Other lines could give another result\./);
+  assert.ok(!text.includes('What decided it')); // no verdict on a single line
   assert.deepEqual(heads(text).slice(-2), ['One voice next to the other', "What this can't show"]);
   assert.equal(text.match(/understood more often than/g).length, 1);
   assert.match(text, /The gap is likely between \d+ and \d+ points \(12 people\)/);

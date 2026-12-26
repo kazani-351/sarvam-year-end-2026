@@ -136,10 +136,10 @@ function blocks(d) {
 
   h('Every line');
   const people_read = d.lean_from === 'people';
-  table(['Line', ...(people_read ? ['Readers, no sound'] : []), 'Voice', 'When the voice was happy', 'When the voice was angry or scared', 'What decided it'], d.lines.map((l) => {
+  table(['Line', ...(people_read ? ['Readers, no sound'] : []), 'Voice', 'When the voice was happy', 'When the voice was angry or scared'], d.lines.map((l) => {
     const said = (s) => (s.total ?? s.a + s.b + s.x ? `${s.a} ${l.emotions[0]}, ${s.b} ${l.emotions[1]}, ${s.x} ` : null);
     const heard = (s) => (said(s) ? `${said(s)}can't tell` : 'no answers'), read = d.readings?.[l.line];
-    return [l.words, ...(people_read ? [read ? `${said(read)}either` : 'no answers'] : []), name(l.voice), heard(l.a), heard(l.b), VERDICTS[l.verdict]];
+    return [l.words, ...(people_read ? [read ? `${said(read)}either` : 'no answers'] : []), name(l.voice), heard(l.a), heard(l.b)];
   }));
 
   // The only comparison between the voices. It comes last on purpose.

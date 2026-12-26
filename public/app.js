@@ -200,7 +200,7 @@ async function open() {
     check = game.check ?? null;
     if (game.late) {
       $('late').hidden = false;
-      $('saved').textContent = 'Yeh jawab results mein nahi jude, kyunki ginti band ho chuki thi.';
+      $('saved').textContent = 'Yeh naye jawab results mein nahi jude, kyunki ginti band ho chuki thi.';
     }
     pos = game.next + state.pending.length;
     $('bar').max = clips.length;

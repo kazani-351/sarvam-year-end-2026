@@ -154,7 +154,7 @@ Added on 2026-12-26, before any personal listener link was sent and before anyon
 
 Added on 2026-12-26, before any personal listener link was sent and before anyone was counted.
 
-1. The likely ranges are built from differences between listeners. They do not cover differences between lines. A few odd lines can pull the result, and other lines could give another result. In a simulation, a voice that people followed on 5 odd leaning lines and only guessed at on the rest was still said to beat its words in about 4 studies out of 10.
+1. The likely ranges are built from differences between listeners. They do not cover differences between lines. A few odd lines can pull the result, and other lines could give another result. In a simulation with 12 made-up listeners, a voice that people followed 95% of the time on 5 odd leaning lines, and only guessed at on all other lines, was still said to beat its words in about 4 studies out of 10. That simulation is not in this repo.
 2. So the page says "On these N lines, this voice beat its words" or "On these N lines, the words beat this voice", and says next to it what the ranges leave out.
 3. Each line gets only about 3 answers per voice where the voice goes against the words. The page lists every line, but we don't draw conclusions from single lines.
 
