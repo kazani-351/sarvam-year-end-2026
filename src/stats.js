@@ -43,6 +43,9 @@ function headline(clips, rows, players, voices) {
     return happy.length && other.length ? said(happy) - said(other) : null;
   };
   const rate = (list) => (list.length ? list.filter((r) => r.right).length / list.length : null);
+  // Each voice on its own: followed the voice (+1), followed the words (-1), can't tell (0), averaged for each finished listener.
+  const net = (list) => (list.length ? mean(list.map((r) => (r.right ? 1 : r.choice === 'x' ? 0 : -1))) : null);
+  const carries = (voice) => { const each = many(players.map((p) => shift(p.filter(of(voice)))).filter((x) => x !== null)); return { range: each, carries: each ? each.low > 0 : null }; };
   const gap = (score) => many(players.map((p) => [score(p.filter(of(voices[0]))), score(p.filter(of(voices[1])))]).filter(([x, y]) => x !== null && y !== null).map(([x, y]) => x - y));
   return {
     leaning: leaning.size, lines: new Set(clips.map((c) => c.line)).size,
@@ -52,13 +55,17 @@ function headline(clips, rows, players, voices) {
         const list = rows.filter((r) => r.voice === voice && against(r));
         return { voice, voice_won: list.filter((r) => r.right).length, words_won: list.filter((r) => !r.right && r.choice !== 'x').length, cant_tell: list.filter((r) => r.choice === 'x').length, total: list.length };
       }),
+      // "voice" needs the whole likely range above 0 and a pass in the first check. "words" needs it below 0.
+      net: voices.map((voice) => {
+        const each = many(players.map((p) => net(p.filter((r) => r.voice === voice && against(r)))).filter((x) => x !== null));
+        return { voice, range: each, won: !each ? null : each.low > 0 && carries(voice).carries ? 'voice' : each.high < 0 ? 'words' : 'unclear' };
+      }),
       gap: voices.length === 2 ? gap((l) => rate(l.filter(against))) : null,
     },
     shift: {
       voices: voices.map((voice) => {
         // First check: is the whole likely range above 0? If not, we can't show that this voice carries any emotion.
-        const each = many(players.map((p) => shift(p.filter(of(voice)))).filter((x) => x !== null));
-        return { voice, moved: shift(rows.filter(of(voice))), total: rows.filter(of(voice)).length, range: each, carries: each ? each.low > 0 : null };
+        return { voice, moved: shift(rows.filter(of(voice))), total: rows.filter(of(voice)).length, ...carries(voice) };
       }),
       gap: voices.length === 2 ? gap(shift) : null,
     },

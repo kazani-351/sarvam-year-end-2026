@@ -125,3 +125,18 @@ Added on 2026-12-25, for the final game. Everyone gets a link with their own cod
 3. The site stores the code and no name. The list of who got which code is private.
 4. This cannot catch a person who forwards the link before playing. So each link is sent to one person, with a request to play alone and not to forward it.
 5. This repo is public, and the lines and the idea behind the test can be read here before playing. The README opens with a warning, and people invited from the hackathon are asked not to look until they finish. Anyone who says they looked first is left out, whatever they answered. We can't detect people who don't say so.
+
+## Each voice is judged on its own
+
+Added on 2026-12-26, after the 96 final clips were made and before anyone listened to one. This changes how the results are read. It does not change the lines, the clips, who counts or how answers are counted.
+
+**Why.** We simulated the test with made-up listeners, using the real clip assignment and the real statistics (`scripts/power.mjs`). With 12 listeners, the gap between the two voices on the headline number would have to be about 35 points to be found 8 times in 10. A smaller gap would usually be missed. So a contest between the voices is a question this test can rarely answer. How alike the answers of one listener are is a guess in that simulation, because nobody had played yet.
+
+1. The question "Can an AI voice beat its own words?" gets a separate answer for each voice.
+2. The first check comes first, unchanged.
+3. Then the headline number for each voice, unchanged, now with a likely range. On the leaning lines, where the voice goes against the words, each finished listener gets +1 for following the voice, -1 for following the words and 0 for "can't tell", averaged. The range is 95%, over listeners, and needs at least 6 of them.
+4. If the whole range is above 0 and the voice passed the first check, the page says the voice beat its words. If the whole range is below 0, it says the words beat the voice. Otherwise it says we can't tell which won.
+5. If fewer than 8 lines lean, the fallback headline is used as before. Its range is the one from the first check, and the page does not say that a voice beat its words.
+6. The voices are compared once, at the end of the page: how often each was understood, on all remaining lines. A gap is called real only if the whole likely range is on one side. If neither voice passes the first check, they are not compared.
+7. This replaces the earlier comparisons between the voices on the headline and fallback numbers. Two comparisons would also have raised the chance of calling a gap real by luck.
+8. In the simulation, a voice understood 80% of the time was said to beat its words in only about 5 to 7 studies out of 10. So "we can't tell" does not mean that the words won.

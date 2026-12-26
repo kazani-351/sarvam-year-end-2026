@@ -310,16 +310,29 @@ function sunday(choose) {
     finished.add(`p${n}`);
     plan(clips, { id: `p${n}`, slot: n % 4 }).forEach((c, i) => answers.push({ session: `p${n}`, clip: c.id, choice: choose(c, i, n) }));
   }
-  return summarize(clips, answers, finished).headline.shift.voices.map((v) => v.carries);
+  return summarize(clips, answers, finished).headline;
 }
+const passes = (choose) => sunday(choose).shift.voices.map((v) => v.carries), won = (choose) => sunday(choose).against.net.map((v) => v.won);
 
 test('voices that carry no emotion do not pass the first check, and one good voice passes alone', () => {
-  assert.deepEqual(sunday((c) => (c.lean > 0.5 ? 'a' : 'b')), [false, false]);
-  assert.deepEqual(sunday(() => 'x'), [false, false]);
-  assert.deepEqual(sunday((c, i, n) => 'ab'[(i * 7 + n * 5 + (i >> 2)) % 2]), [false, false]);
-  assert.deepEqual(sunday((c) => (c.voice === 'latest' ? c.meaning : c.lean > 0.5 ? 'a' : 'b')), [false, true]);
+  assert.deepEqual(passes((c) => (c.lean > 0.5 ? 'a' : 'b')), [false, false]);
+  assert.deepEqual(passes(() => 'x'), [false, false]);
+  assert.deepEqual(passes((c, i, n) => 'ab'[(i * 7 + n * 5 + (i >> 2)) % 2]), [false, false]);
+  assert.deepEqual(passes((c) => (c.voice === 'latest' ? c.meaning : c.lean > 0.5 ? 'a' : 'b')), [false, true]);
   const few = summarize([...pair('L', 1)], [], new Set(['a', 'b', 'c', 'd', 'e'])).headline.shift.voices[0];
   assert.equal(few.carries, null);
+});
+
+test('each voice gets its own answer: it beat its words, the words won, or we can\'t tell', () => {
+  const byWords = (c) => (c.lean > 0.5 ? 'a' : 'b');
+  assert.deepEqual(won((c) => c.meaning), ['voice', 'voice']);
+  assert.deepEqual(won(byWords), ['words', 'words']);
+  assert.deepEqual(won((c) => (c.voice === 'latest' ? c.meaning : byWords(c))), ['words', 'voice']);
+  assert.deepEqual(won(() => 'x'), ['unclear', 'unclear']);
+  // Always picking the opposite of the words follows the voice on these lines, but no emotion got across.
+  assert.deepEqual(won((c) => (c.lean > 0.5 ? 'b' : 'a')), ['unclear', 'unclear']);
+  const clips = Array.from({ length: 8 }, (_, i) => pair(`L${i}`, 1)).flat();
+  assert.equal(summarize(clips, [], new Set(['a', 'b', 'c', 'd', 'e'])).headline.against.net[0].won, null);
 });
 
 async function playAs(env, body, answers, startAt, right = true) {

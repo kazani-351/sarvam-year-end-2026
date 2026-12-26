@@ -22,6 +22,7 @@ We then added a lead sentence before each line and planned to check those clips 
 - Each player hears every line once, 12 per voice, and is never told which voice it is.
 - Everyone gets a personal link, and only the first run on it counts.
 - The results page first checks whether a voice got any emotion across at all. If neither did, it says so before any other number.
+- Each voice then gets its own answer to "Can an AI voice beat its own words?", with a likely range. The voices are compared once, at the end, because about 12 listeners can only show a big gap.
 - If answers change when the voice changes, the voice did it. If they stay the same, the words did.
 - Scores stay hidden until the test closes. Below 6 finished players nothing is compared, and below 20 emotions are shown as counts only.
 

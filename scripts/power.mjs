@@ -6,7 +6,7 @@
 // one emotion. So answers from one listener, and answers to one line, are related, as they would be in real life.
 import { readFileSync } from 'node:fs';
 import { plan } from '../src/plan.js';
-import { summarize, range } from '../src/stats.js';
+import { summarize } from '../src/stats.js';
 
 const PLAYERS = Number(process.argv[2] ?? 12), RUNS = Number(process.argv[3] ?? 500);
 const { lines } = JSON.parse(readFileSync(new URL('../lines/final.json', import.meta.url), 'utf8'));
@@ -40,20 +40,13 @@ function study(flash, latest, spread, same = false) {
     }
   }
   const out = summarize(clips, answers, finished), h = out.headline, of = (list, v) => list.find((x) => x.voice === v);
-  const byId = new Map(clips.map((c) => [c.id, c])), leans = (c) => c.lean < 0.25 || c.lean > 0.75;
-  // One voice by itself, only where the words lean the other way: followed the voice minus followed the words.
-  const alone = (v) => {
-    const each = [...finished].map((id) => answers.filter((a) => a.session === id).map((a) => ({ a, c: byId.get(a.clip) }))
-      .filter(({ c }) => c.voice === v && leans(c) && (c.lean > 0.5) !== (c.meaning === 'a')).map(({ a, c }) => (a.choice === c.meaning ? 1 : a.choice === 'x' ? 0 : -1))).filter((l) => l.length).map(mean);
-    return range(each);
-  };
   const w = Object.fromEntries(h.against.voices.map((x) => [x.voice, x.voice_won / x.total])), a = Object.fromEntries(out.voices.map((x) => [x.voice, x.right / x.total]));
-  const size = (g) => (g.high - g.low) / 2, L = alone('latest');
+  const size = (g) => (g.high - g.low) / 2, won = of(h.against.net, 'latest').won;
   return {
     against: w.latest - w.flash, againstClear: h.against.gap.clear, againstHalf: size(h.against.gap),
     shift: of(h.shift.voices, 'latest').moved - of(h.shift.voices, 'flash').moved, shiftClear: h.shift.gap.clear, shiftHalf: size(h.shift.gap),
     all: a.latest - a.flash, allClear: out.gap.clear, either: h.against.gap.clear || h.shift.gap.clear,
-    followed: w.latest, beat: L.low > 0, lost: L.high < 0, carries: of(h.shift.voices, 'latest').carries, answers: h.against.voices[0].total,
+    followed: w.latest, beat: won === 'voice', lost: won === 'words', carries: of(h.shift.voices, 'latest').carries, answers: h.against.voices[0].total,
   };
 }
 const mean = (a) => a.reduce((x, y) => x + y, 0) / a.length, pc = (x) => `${Math.round(x * 100)}`.padStart(4);

@@ -28,18 +28,15 @@ function blocks(d) {
     return out;
   }
   const H = d.headline, agreed = d.lean_from === 'people' ? 'readers agreed on the emotion' : "a language model's readings agreed on the emotion";
-  const compare = (g, what) => {
-    if (d.voices.length < 2 || !H.shift.voices.some((v) => v.carries)) return;
-    if (!g) return;
-    const [first, second] = d.voices.map((v) => v.voice);
-    if (g.clear) {
-      const [win, lose] = g.mid > 0 ? [first, second] : [second, first];
-      const [near, far] = [points(g.low), points(g.high)].sort((x, y) => x - y);
-      p(`${name(win)} ${what} than ${name(lose)} on these clips. The gap is likely between ${near} and ${far} points.`);
-    } else p(`With ${people(d.finished)} we can't say which voice did so more often. The likely range runs from ${points(g.low)} points in favour of ${name(second)} to ${points(g.high)} points in favour of ${name(first)}.`);
+  // Each voice gets its own answer, by the rule "Each voice is judged on its own" in lines/RULE.md.
+  const answer = (v) => {
+    const n = H.against.net.find((x) => x.voice === v);
+    if (!n.won) return ' Too few people finished to say which won.';
+    const between = `Following the voice minus following the words: ${Math.round(n.range.mid * 100)} points, likely between ${Math.round(n.range.low * 100)} and ${Math.round(n.range.high * 100)}.`;
+    return ` ${{ voice: 'So this voice beat its words.', words: 'So the words beat this voice.', unclear: "We can't say which won." }[n.won]} ${between}`;
   };
   const beat = () => {
-    for (const v of H.against.voices) out.push({ bar: v.total ? v.voice_won / v.total : 0, label: name(v.voice), text: v.total ? `Listeners followed the voice ${v.voice_won} of ${v.total} times. They followed the words ${times(v.words_won)} and couldn't tell ${times(v.cant_tell)}.` : 'No answers.' });
+    for (const v of H.against.voices) out.push({ bar: v.total ? v.voice_won / v.total : 0, label: name(v.voice), text: v.total ? `Listeners followed the voice ${v.voice_won} of ${v.total} times. They followed the words ${times(v.words_won)} and couldn't tell ${times(v.cant_tell)}.${answer(v.voice)}` : 'No answers.' });
   };
   const shifted = () => {
     for (const v of H.shift.voices) out.push({ bar: Math.max(0, v.moved ?? 0), label: name(v.voice), text: `Answers moved ${moved(v.moved)} with the voice.` });
@@ -69,7 +66,6 @@ function blocks(d) {
   p('Someone who guessed between the two emotions would follow the voice about half the time.');
   p("We don't know how often they would follow a person on these lines.");
   if (d.voices.length === 2) p(DISCLOSURE);
-  if (H.kind === 'against') compare(H.against.gap, 'was followed against its words more often'); else compare(H.shift.gap, 'moved the answers more');
 
   h('Who took part');
   p(`${people(d.players)} played and ${d.finished} finished every clip.${d.left_out ? ` ${people(d.left_out)} also played but got one of two easy Hindi questions wrong, so those answers are not counted.` : ''}${d.repeats ? ` ${d.repeats} ${d.repeats === 1 ? 'run was' : 'runs were'} left out because ${d.repeats === 1 ? 'its' : 'their'} personal link had already been used.` : ''} Each player read a Hindi line, heard it, and said how the speaker felt.`);
@@ -80,7 +76,6 @@ function blocks(d) {
     h('The same question on every line');
     p(`This uses all ${lines(H.lines)}. It is the share of answers that said happy when the voice was happy, minus the share that said happy when it was not. Both versions have the same words, so their pull cancels out. At 0 the answers ignored the voice, and at 100 they followed it every time.`);
     shifted();
-    compare(H.shift.gap, 'moved the answers more');
   } else {
     h('When the words pointed the other way');
     p(`This uses only the ${lines(H.leaning)} where ${agreed} and we asked the voice for the other one.`);
@@ -140,6 +135,18 @@ function blocks(d) {
     const heard = (s) => (said(s) ? `${said(s)}can't tell` : 'no answers'), read = d.readings?.[l.line];
     return [l.words, ...(people_read ? [read ? `${said(read)}either` : 'no answers'] : []), name(l.voice), heard(l.a), heard(l.b), VERDICTS[l.verdict]];
   }));
+
+  // The only comparison between the voices. It comes last on purpose.
+  if (d.gap && checks.some((v) => v.carries)) {
+    const g = d.gap;
+    h('One voice next to the other');
+    p(`This is the only place where we compare the voices. It uses all ${lines(H.lines)} and counts how often each voice was understood.`);
+    if (g.clear) {
+      const [win, lose] = g.mid > 0 ? [g.first, g.second] : [g.second, g.first], [near, far] = [points(g.low), points(g.high)].sort((x, y) => x - y);
+      p(`${name(win)} was understood more often than ${name(lose)} on these clips. The gap is likely between ${near} and ${far} points.`);
+    } else p(`With ${people(d.finished)} we can't say which voice was understood more often. The likely range runs from ${points(g.low)} points in favour of ${name(g.second)} to ${points(g.high)} points in favour of ${name(g.first)}.`);
+    p('A test this small only shows big gaps. In a simulation with 12 listeners, a true gap of about 20 points was found 8 times in 10, and smaller gaps were often missed.');
+  }
 
   h("What this can't show");
   p('The scores are about these clips and these players, not about every line a voice could speak.');
