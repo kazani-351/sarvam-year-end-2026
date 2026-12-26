@@ -58,7 +58,7 @@ function headline(clips, rows, players, voices) {
       // A voice that fails the first check gets no verdict. Otherwise "voice" needs the whole likely range above 0, and "words" below 0.
       net: voices.map((voice) => {
         const each = many(players.map((p) => net(p.filter((r) => r.voice === voice && against(r)))).filter((x) => x !== null));
-        return { voice, range: each, won: !each ? null : !carries(voice).carries ? 'failed' : each.low > 0 ? 'voice' : each.high < 0 ? 'words' : 'unclear' };
+        return { voice, range: each, won: carries(voice).carries === false ? 'failed' : !each ? null : each.low > 0 ? 'voice' : each.high < 0 ? 'words' : 'unclear' };
       }),
       gap: voices.length === 2 ? gap((l) => rate(l.filter(against))) : null,
     },

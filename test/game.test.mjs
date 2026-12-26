@@ -335,6 +335,9 @@ test('each voice gets its own answer: it beat its words, the words won, or we ca
   assert.deepEqual(won((c, i, n) => (c.lean === 0.5 || (i + n) % 2 ? c.meaning : byWords(c))), ['unclear', 'unclear']);
   // Always picking the opposite of the words follows the voice on these lines, but no emotion got across.
   assert.deepEqual(won((c) => (c.lean > 0.5 ? 'b' : 'a')), ['failed', 'failed']);
+  // A failed voice stays failed even if too few listeners heard it on the leaning lines.
+  const even = Array.from({ length: 8 }, (_, i) => pair(`E${i}`, 0.5)).flat(), ids = ['a', 'b', 'c', 'd', 'e', 'f'];
+  assert.equal(summarize(even, ids.flatMap((session) => even.map((c) => ({ session, clip: c.id, choice: 'x' }))), new Set(ids)).headline.against.net[0].won, 'failed');
   const clips = Array.from({ length: 8 }, (_, i) => pair(`L${i}`, 1)).flat();
   assert.equal(summarize(clips, [], new Set(['a', 'b', 'c', 'd', 'e'])).headline.against.net[0].won, null);
 });

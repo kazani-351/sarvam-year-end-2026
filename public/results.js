@@ -113,7 +113,7 @@ function blocks(d) {
   } else {
     table(['Emotion', ...names], d.voices[0].emotions.map((e, i) => [e.emotion, ...d.voices.map((v) => {
       const r = v.emotions[i].range;
-      return `${of(v.emotions[i])} (likely ${Math.max(0, Math.round(r.low * 100))} to ${Math.min(100, Math.round(r.high * 100))}%)`;
+      return `${of(v.emotions[i])} (likely ${Math.max(0, Math.round(r.low * 100))} to ${Math.min(100, Math.round(r.high * 100))}%, ${people(r.n)})`;
     })]));
     for (const g of d.emotionGaps) {
       const [more, less] = g.mid > 0 ? [g.first, g.second] : [g.second, g.first];
@@ -148,9 +148,9 @@ function blocks(d) {
     p(`This is the only place where we compare the voices. It uses all ${lines(H.lines)} and counts how often each voice was understood.`);
     if (g.clear) {
       const [win, lose] = g.mid > 0 ? [g.first, g.second] : [g.second, g.first], [near, far] = [points(g.low), points(g.high)].sort((x, y) => x - y);
-      p(`${name(win)} was understood more often than ${name(lose)} on these clips. The gap is likely between ${near} and ${far} points.`);
-    } else p(`With ${people(d.finished)} we can't say which voice was understood more often. The likely range runs from ${points(g.low)} points in favour of ${name(g.second)} to ${points(g.high)} points in favour of ${name(g.first)}.`);
-    if (d.finished < 20) p('A test this small only shows big gaps. In a simulation with 12 listeners, a true gap of about 20 points was found 8 times in 10, and smaller gaps were often missed.');
+      p(`${name(win)} was understood more often than ${name(lose)} on these clips. The gap is likely between ${near} and ${far} points (${people(g.n)}).`);
+    } else p(`With ${people(d.finished)} we can't say which voice was understood more often. The likely range runs from ${points(g.low)} points in favour of ${name(g.second)} to ${points(g.high)} points in favour of ${name(g.first)} (${people(g.n)}).`);
+    if (d.finished < 20) p('A test this small only shows big gaps. In a simulation with 12 listeners, a true gap of about 20 points was clear 8 times in 10, and smaller gaps were often missed. Real gaps are missed more often than that, because we compare the voices only if both pass the first check.');
   }
 
   h("What this can't show");

@@ -33,6 +33,7 @@ test('each voice is judged by itself, and the one comparison comes last', async 
   assert.match(text, /Flash:\*\* Listeners followed the voice 0 of .* So the words beat this voice\./);
   assert.deepEqual(heads(text).slice(-2), ['One voice next to the other', "What this can't show"]);
   assert.equal(text.match(/understood more often than/g).length, 1);
+  assert.match(text, /The gap is likely between \d+ and \d+ points \(12 people\)/);
   assert.ok(text.indexOf('understood more often than') > text.indexOf('## One voice next to the other'));
   assert.match(text, /likely between \d+ and \d+ \(12 people\)/);
   assert.ok(!/undefined|NaN|null/.test(text), text);
