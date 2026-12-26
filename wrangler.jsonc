@@ -25,8 +25,13 @@
   ],
   // The secret GATE is set in the dashboard. Without it the site stays shut.
   "vars": {
-    "GAME_SET": "lead",
+    "GAME_SET": "final",
     "ROUNDS": "1",
+    // Two easy Hindi questions first, and the right answer after each guess.
+    "CHECK": "1",
+    "REVEAL": "1",
+    // Counting closes and the results open.
+    "CLOSES_AT": "2026-12-29T18:00:00+05:30",
     // The reading test (?r=1) shows the final lines with no sound.
     "READ_SET": "read",
     "READ_FOR": "final"
