@@ -12,7 +12,7 @@ export function range(values, z = 1.96) {
   const m = mean(values), n = values.length;
   const sd = Math.sqrt(values.reduce((s, v) => s + (v - m) ** 2, 0) / (n - 1));
   const e = tLimit(z, n - 1) * sd / Math.sqrt(n);
-  return { mid: m, low: m - e, high: m + e, clear: m - e > 0 || m + e < 0 };
+  return { mid: m, low: m - e, high: m + e, clear: m - e > 0 || m + e < 0, n };
 }
 
 // Which way the words lean, from people who read the lines with no sound. 1 = happy, 0 = the other, 0.5 = even.
@@ -55,10 +55,10 @@ function headline(clips, rows, players, voices) {
         const list = rows.filter((r) => r.voice === voice && against(r));
         return { voice, voice_won: list.filter((r) => r.right).length, words_won: list.filter((r) => !r.right && r.choice !== 'x').length, cant_tell: list.filter((r) => r.choice === 'x').length, total: list.length };
       }),
-      // "voice" needs the whole likely range above 0 and a pass in the first check. "words" needs it below 0.
+      // A voice that fails the first check gets no verdict. Otherwise "voice" needs the whole likely range above 0, and "words" below 0.
       net: voices.map((voice) => {
         const each = many(players.map((p) => net(p.filter((r) => r.voice === voice && against(r)))).filter((x) => x !== null));
-        return { voice, range: each, won: !each ? null : each.low > 0 && carries(voice).carries ? 'voice' : each.high < 0 ? 'words' : 'unclear' };
+        return { voice, range: each, won: !each ? null : !carries(voice).carries ? 'failed' : each.low > 0 ? 'voice' : each.high < 0 ? 'words' : 'unclear' };
       }),
       gap: voices.length === 2 ? gap((l) => rate(l.filter(against))) : null,
     },

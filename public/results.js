@@ -33,7 +33,8 @@ function blocks(d) {
   const answer = (v) => {
     const n = H.against.net.find((x) => x.voice === v);
     if (!n.won) return ' Too few people who finished heard this voice on these lines to say which won.';
-    const between = `Following the voice minus following the words: ${signed(n.range.mid)} points, likely between ${signed(n.range.low)} and ${signed(n.range.high)}.`;
+    if (n.won === 'failed') return ' We give no verdict, because this voice did not pass the check above.';
+    const between = `Following the voice minus following the words: ${signed(n.range.mid)} points, likely between ${signed(n.range.low)} and ${signed(n.range.high)} (${people(n.range.n)}).`;
     return ` ${{ voice: 'So this voice beat its words.', words: 'So the words beat this voice.', unclear: "We can't say which won." }[n.won]} ${between}`;
   };
   // The fallback headline must not say that a voice beat its words, so it shows the counts alone.
@@ -47,7 +48,7 @@ function blocks(d) {
   h('Can an AI voice beat its own words?');
   // The first check in lines/RULE.md. It comes before any other number.
   const checks = H.shift.voices, passed = checks.filter((v) => v.carries), untested = checks.some((v) => v.carries === null);
-  const spread = (v) => `${name(v.voice)}: ${signed(v.moved)} points, likely between ${signed(v.range.low)} and ${signed(v.range.high)}`;
+  const spread = (v) => `${name(v.voice)}: ${signed(v.moved)} points, likely between ${signed(v.range.low)} and ${signed(v.range.high)} (${people(v.range.n)})`;
   const nothing = !untested && !passed.length;
   if (untested) p('Too few people finished to tell whether the voices got any emotion across at all. Fewer than 6 finished, so these are counts and not a finding.');
   else {
@@ -56,6 +57,7 @@ function blocks(d) {
     else p(`**${checks.length === 1 ? 'This voice' : 'Both voices'} got some emotion across.**`);
     p(`If listeners had ignored the voice, their answers would have moved by about 0 points when the emotion changed. ${checks.map(spread).join('. ')}.`);
     if (passed.length < checks.length) p('That does not prove there was no emotion to hear. A weak effect can be missed with this many listeners, and we do not know if a person would have done better on these lines.');
+    if (passed.length === 1 && checks.length === 2) p('So we do not compare the two voices.');
     if (nothing) p('The numbers below are here so that nothing is hidden. They are not a finding about the voices, and we do not compare them.');
   }
   if (H.kind === 'against') {
@@ -65,7 +67,7 @@ function blocks(d) {
     p(`The words of only ${H.leaning} of ${lines(H.lines)} pointed clearly to one emotion, so this number uses all ${H.lines}. It is the share of answers that said happy when the voice was happy, minus the share that said happy when it was not. At 0 the answers ignored the voice. At 100 they followed it every time.`);
     shifted();
   }
-  if (d.players > d.finished) p(`The counts include ${people(d.players - d.finished)} who stopped early. The likely ranges use only the ${d.finished} who finished.`);
+  if (d.players > d.finished) p(`The counts include ${people(d.players - d.finished)} who stopped early.${untested ? '' : ' The likely ranges leave them out.'}`);
   p('Someone who guessed between the two emotions would follow the voice about half the time.');
   p("We don't know how often they would follow a person on these lines.");
   if (d.voices.length === 2) p(DISCLOSURE);
@@ -140,7 +142,7 @@ function blocks(d) {
   }));
 
   // The only comparison between the voices. It comes last on purpose.
-  if (d.gap && checks.some((v) => v.carries)) {
+  if (d.gap && checks.every((v) => v.carries)) {
     const g = d.gap;
     h('One voice next to the other');
     p(`This is the only place where we compare the voices. It uses all ${lines(H.lines)} and counts how often each voice was understood.`);

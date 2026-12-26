@@ -140,3 +140,12 @@ Added on 2026-12-26, after the 96 final clips were made and before anyone listen
 6. The voices are compared once, at the end of the page: how often each was understood, on all remaining lines. A gap is called real only if the whole likely range is on one side. If neither voice passes the first check, they are not compared.
 7. This replaces the earlier comparisons between the voices on the headline and fallback numbers. Two comparisons would also have raised the chance of calling a gap real by luck.
 8. In the simulation, a voice understood 80% of the time was said to beat its words in only about 5 to 7 studies out of 10. So "we can't tell" does not mean that the words won.
+
+### A voice that fails the first check gets no verdict
+
+Added on 2026-12-26, before any listener link was sent and before anyone was counted. A review of the results page found two ways it could mislead. "Can't tell" counts as not understood, and guessing gets about half right. So a voice that people only guessed at could be called "understood more often" than a voice that got some emotion across. The page could also say "the words beat this voice" right after saying that its numbers are not a finding.
+
+1. A voice that does not pass the first check gets its counts only. The page does not say that it beat its words, that the words won, or that we can't tell.
+2. The two voices are compared only if both pass the first check. If one passes, the page says which one, and stops there.
+3. This replaces "the voices are still compared" in point 4 of the first check, and it narrows points 4 and 6 above.
+4. Next to each likely range, the page shows how many listeners it rests on.

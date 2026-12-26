@@ -325,12 +325,16 @@ test('voices that carry no emotion do not pass the first check, and one good voi
 
 test('each voice gets its own answer: it beat its words, the words won, or we can\'t tell', () => {
   const byWords = (c) => (c.lean > 0.5 ? 'a' : 'b');
+  // Follows the voice only where the words lean neither way, so some emotion got across and the words still win.
+  const weak = (c) => (c.lean === 0.5 ? c.meaning : byWords(c));
   assert.deepEqual(won((c) => c.meaning), ['voice', 'voice']);
-  assert.deepEqual(won(byWords), ['words', 'words']);
-  assert.deepEqual(won((c) => (c.voice === 'latest' ? c.meaning : byWords(c))), ['words', 'voice']);
-  assert.deepEqual(won(() => 'x'), ['unclear', 'unclear']);
+  assert.deepEqual(won(weak), ['words', 'words']);
+  assert.deepEqual(won(byWords), ['failed', 'failed']);
+  assert.deepEqual(won((c) => (c.voice === 'latest' ? c.meaning : byWords(c))), ['failed', 'voice']);
+  assert.deepEqual(won(() => 'x'), ['failed', 'failed']);
+  assert.deepEqual(won((c, i, n) => (c.lean === 0.5 || (i + n) % 2 ? c.meaning : byWords(c))), ['unclear', 'unclear']);
   // Always picking the opposite of the words follows the voice on these lines, but no emotion got across.
-  assert.deepEqual(won((c) => (c.lean > 0.5 ? 'b' : 'a')), ['unclear', 'unclear']);
+  assert.deepEqual(won((c) => (c.lean > 0.5 ? 'b' : 'a')), ['failed', 'failed']);
   const clips = Array.from({ length: 8 }, (_, i) => pair(`L${i}`, 1)).flat();
   assert.equal(summarize(clips, [], new Set(['a', 'b', 'c', 'd', 'e'])).headline.against.net[0].won, null);
 });

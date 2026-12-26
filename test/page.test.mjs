@@ -24,22 +24,35 @@ async function page(players, choose, leans, stopped = 0) {
   return nodes.text.textContent;
 }
 const byWords = (c) => (c.lean > 0.5 ? 'a' : 'b');
+const weak = (c) => (c.lean === 0.5 ? c.meaning : byWords(c));
 const heads = (text) => [...text.matchAll(/^## (.*)$/gm)].map((m) => m[1]);
 
 test('each voice is judged by itself, and the one comparison comes last', async () => {
-  const text = await page(12, (c) => (c.voice === 'latest' ? c.meaning : byWords(c)));
+  const text = await page(12, (c) => (c.voice === 'latest' ? c.meaning : weak(c)));
   assert.match(text, /latest TTS model:\*\* Listeners followed the voice .* So this voice beat its words\./);
   assert.match(text, /Flash:\*\* Listeners followed the voice 0 of .* So the words beat this voice\./);
   assert.deepEqual(heads(text).slice(-2), ['One voice next to the other', "What this can't show"]);
   assert.equal(text.match(/understood more often than/g).length, 1);
   assert.ok(text.indexOf('understood more often than') > text.indexOf('## One voice next to the other'));
+  assert.match(text, /likely between \d+ and \d+ \(12 people\)/);
   assert.ok(!/undefined|NaN|null/.test(text), text);
+});
+
+test('a voice that fails the first check gets counts only, and is never named the better one', async () => {
+  const one = await page(12, (c) => (c.voice === 'latest' ? c.meaning : byWords(c)));
+  assert.match(one, /Flash:\*\* Listeners followed the voice 0 of .* We give no verdict/);
+  assert.match(one, /latest TTS model:\*\* .* So this voice beat its words\./);
+  assert.ok(one.includes('So we do not compare the two voices.') && !one.includes('One voice next to the other'));
+  // Flash: some emotion, but mostly "can't tell". Latest: pure guessing, which scores higher.
+  const guess = await page(12, (c, i, n) => (c.voice === 'flash' ? (i % 3 ? 'x' : c.meaning) : 'ab'[(i * 7 + n * 5 + (i >> 2)) % 2]));
+  assert.match(guess, /Bulbul v4 Flash got some emotion across\. We could not show that Sarvam's latest TTS model did/);
+  assert.ok(!guess.includes('understood more often than'), guess);
 });
 
 test('voices that carry nothing are never compared, and 5 listeners get counts only', async () => {
   const nothing = await page(12, byWords);
   assert.match(nothing, /could not show that either voice got any emotion across/);
-  assert.ok(!nothing.includes('One voice next to the other') && !nothing.includes('beat its words.'));
+  assert.ok(!nothing.includes('One voice next to the other') && !/beat its words\.|beat this voice|which won/.test(nothing));
   const few = await page(5, (c) => c.meaning);
   assert.match(few, /Too few people who finished heard this voice on these lines to say which won/);
   assert.ok(!few.includes('One voice next to the other') && !few.includes('So this voice beat its words'));
@@ -57,7 +70,9 @@ test('the fallback headline never says that a voice beat its words', async () =>
 
 test('people who stopped early are named, and no range goes past 100 points', async () => {
   const text = await page(8, (c, i, n) => (n < 7 || i % 6 ? c.meaning : 'x'), undefined, 3);
-  assert.match(text, /The counts include 3 people who stopped early\. The likely ranges use only the 8 who finished\./);
+  assert.match(text, /The counts include 3 people who stopped early\. The likely ranges leave them out\./);
   for (const [, low, high] of text.matchAll(/likely between (-?\d+) and (-?\d+)/g)) assert.ok(low >= -100 && high <= 100, `${low} ${high}`);
   assert.ok(!(await page(8, (c) => c.meaning)).includes('stopped early'));
+  const few = await page(4, (c) => c.meaning, undefined, 3);
+  assert.ok(few.includes('3 people who stopped early.') && !few.includes('likely ranges'));
 });
