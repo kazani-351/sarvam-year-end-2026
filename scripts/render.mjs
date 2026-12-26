@@ -3,6 +3,7 @@
 //
 // If every line names a speaker, each line is made in both emotions by two voice models (96 clips for 24 lines).
 // If the run stops, start it again: finished clips are kept and only the missing ones are made.
+// ONLY_LINES=F01 (optional) makes only those lines now, for example to check the price first. A later run without it makes the rest.
 // MAX_CHARS (optional) is the most characters to send over all runs of this set.
 import { readFileSync, writeFileSync, mkdirSync, existsSync, renameSync } from 'node:fs';
 import { randomInt, randomBytes, createHash } from 'node:crypto';
@@ -12,7 +13,7 @@ import { cutLead, plain } from './cut.mjs';
 const [file, flag] = process.argv.slice(2);
 if (!file) throw Error('Give a lines file, for example lines/lead.json');
 const dry = flag === '--dry-run';
-const { SARVAM_API_KEY: KEY, TTS_MODEL, FLASH_MODEL = 'bulbul:v4-flash', CONFIRM, ONLY } = process.env;
+const { SARVAM_API_KEY: KEY, TTS_MODEL, FLASH_MODEL = 'bulbul:v4-flash', CONFIRM, ONLY, ONLY_LINES } = process.env;
 const { set, voice, lines } = JSON.parse(readFileSync(file, 'utf8'));
 const MAX_TAKES = 3, WORKERS = 3, MAX_WAITS = 8;
 const MAX_CHARS = Number(process.env.MAX_CHARS ?? Infinity);
@@ -94,7 +95,9 @@ async function transcribe(wav) {
 }
 
 const total = () => clips.reduce((n, c) => n + c.sent, 0);
-const problems = [], queue = clips.filter((c) => !c.ok);
+const now = ONLY_LINES?.split(',');
+if (now?.some((id) => !lines.some((l) => l.id === id))) throw Error('ONLY_LINES names a line that is not in this file');
+const problems = [], queue = clips.filter((c) => !c.ok && (!now || now.includes(c.line)));
 async function worker() {
   for (let c; (c = queue.shift());) {
     try {
@@ -128,4 +131,5 @@ const good = clips.filter((c) => c.ok);
 if (!twoVoices) writeFileSync(`${out}/manifest.json`, JSON.stringify(good.map(({ id, words, options }) => ({ id, words, options })), null, 1));
 // Never print a voice or an emotion here: whoever runs this may also listen.
 console.log(`${good.length} of ${clips.length} clips ready, ${total()} characters sent in all`);
-if (problems.length) { console.log(`Not finished. Run it again to continue.\n${[...new Set(problems)].join('\n')}`); process.exitCode = 1; } else console.log(`key sha256 ${createHash('sha256').update(readFileSync(keyFile)).digest('hex')}`);
+if (problems.length) { console.log(`Not finished. Run it again to continue.\n${[...new Set(problems)].join('\n')}`); process.exitCode = 1; } else if (good.length < clips.length) console.log('Only the lines you asked for were made. Run it again without ONLY_LINES for the rest.');
+else console.log(`key sha256 ${createHash('sha256').update(readFileSync(keyFile)).digest('hex')}`);

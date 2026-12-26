@@ -62,6 +62,19 @@ test('a run that dies continues where it stopped and keeps the same names', () =
   assert.match(make(dir).stdout, /already made/);
 });
 
+test('ONLY_LINES makes only those lines, and a later run makes the rest under the same names', () => {
+  const dir = folder();
+  assert.match(make(dir, { ONLY_LINES: 'F99' }).all, /not in this file/);
+  const r = make(dir, { ONLY_LINES: 'F01' });
+  assert.equal(r.status, 0, r.all);
+  assert.match(r.stdout, /4 of 8 clips ready/);
+  assert.doesNotMatch(r.stdout, /key sha256/);
+  const before = key(dir);
+  assert.ok(before.every((c) => Boolean(c.ok) === (c.line === 'F01')));
+  assert.match(make(dir).stdout, /8 of 8 clips ready[^]*key sha256/);
+  assert.deepEqual(key(dir).map((c) => c.id), before.map((c) => c.id));
+});
+
 test('wrong words and chopped first words never pass, and stop after 3 takes', () => {
   for (const fake of ['wrong=F01', 'late=F01']) {
     const dir = folder();
