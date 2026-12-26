@@ -29,8 +29,9 @@ const heads = (text) => [...text.matchAll(/^## (.*)$/gm)].map((m) => m[1]);
 
 test('each voice is judged by itself, and the one comparison comes last', async () => {
   const text = await page(12, (c) => (c.voice === 'latest' ? c.meaning : weak(c)));
-  assert.match(text, /latest TTS model:\*\* Listeners followed the voice .* So this voice beat its words\./);
-  assert.match(text, /Flash:\*\* Listeners followed the voice 0 of .* So the words beat this voice\./);
+  assert.match(text, /latest TTS model:\*\* Listeners followed the voice .* On these 16 lines, this voice beat its words\./);
+  assert.match(text, /Flash:\*\* Listeners followed the voice 0 of .* On these 16 lines, the words beat this voice\./);
+  assert.match(text, /not between lines\. Other lines could give another result\./);
   assert.deepEqual(heads(text).slice(-2), ['One voice next to the other', "What this can't show"]);
   assert.equal(text.match(/understood more often than/g).length, 1);
   assert.match(text, /The gap is likely between \d+ and \d+ points \(12 people\)/);
@@ -42,7 +43,7 @@ test('each voice is judged by itself, and the one comparison comes last', async 
 test('a voice that fails the first check gets counts only, and is never named the better one', async () => {
   const one = await page(12, (c) => (c.voice === 'latest' ? c.meaning : byWords(c)));
   assert.match(one, /Flash:\*\* Listeners followed the voice 0 of .* We give no verdict/);
-  assert.match(one, /latest TTS model:\*\* .* So this voice beat its words\./);
+  assert.match(one, /latest TTS model:\*\* .* On these 16 lines, this voice beat its words\./);
   assert.ok(one.includes('So we do not compare the two voices.') && !one.includes('One voice next to the other'));
   // Flash: some emotion, but mostly "can't tell". Latest: pure guessing, which scores higher.
   const guess = await page(12, (c, i, n) => (c.voice === 'flash' ? (i % 3 ? 'x' : c.meaning) : 'ab'[(i * 7 + n * 5 + (i >> 2)) % 2]));
@@ -56,7 +57,7 @@ test('voices that carry nothing are never compared, and 5 listeners get counts o
   assert.ok(!nothing.includes('One voice next to the other') && !/beat its words\.|beat this voice|which won/.test(nothing));
   const few = await page(5, (c) => c.meaning);
   assert.match(few, /Too few people who finished heard this voice on these lines to say which won/);
-  assert.ok(!few.includes('One voice next to the other') && !few.includes('So this voice beat its words'));
+  assert.ok(!few.includes('One voice next to the other') && !few.includes('this voice beat its words'));
 });
 
 test('the fallback headline never says that a voice beat its words', async () => {

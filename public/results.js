@@ -35,7 +35,7 @@ function blocks(d) {
     if (!n.won) return ' Too few people who finished heard this voice on these lines to say which won.';
     if (n.won === 'failed') return ' We give no verdict, because this voice did not pass the check above.';
     const between = `Following the voice minus following the words: ${signed(n.range.mid)} points, likely between ${signed(n.range.low)} and ${signed(n.range.high)} (${people(n.range.n)}).`;
-    return ` ${{ voice: 'So this voice beat its words.', words: 'So the words beat this voice.', unclear: "We can't say which won." }[n.won]} ${between}`;
+    return ` ${{ voice: `On these ${lines(H.leaning)}, this voice beat its words.`, words: `On these ${lines(H.leaning)}, the words beat this voice.`, unclear: "We can't say which won." }[n.won]} ${between}`;
   };
   // The fallback headline must not say that a voice beat its words, so it shows the counts alone.
   const beat = () => {
@@ -68,6 +68,7 @@ function blocks(d) {
     shifted();
   }
   if (d.players > d.finished) p(`The counts include ${people(d.players - d.finished)} who stopped early.${untested ? '' : ' The likely ranges leave them out.'}`);
+  if (!untested) p('The likely ranges cover differences between listeners, not between lines. Other lines could give another result.');
   p('Someone who guessed between the two emotions would follow the voice about half the time.');
   p("We don't know how often they would follow a person on these lines.");
   if (d.voices.length === 2) p(DISCLOSURE);

@@ -90,6 +90,31 @@ test('scores stay hidden until closing time, and late answers are refused', asyn
   assert.equal(after.voices.reduce((n, v) => n + v.total, 0), 240);
 });
 
+test('after closing anyone can play a whole game, and nothing in the results changes', async () => {
+  const end = Date.parse('2030-01-01T00:00:00Z');
+  const env = game({ CHECK: '1', REVEAL: '1', CLOSES_AT: '2030-01-01T00:00:00Z', READ_SET: 'read', READ_FOR: 'sample' });
+  env.DB.raw.prepare("INSERT INTO people (code, kind) VALUES ('counted1', 'listener')").run();
+  const early = await call(env, 'session', { code: 'counted1' }, end - 1000);
+  await call(env, 'check', { session: early.session, picks: ['चाय', 'सुबह'] }, end - 1000);
+  await call(env, 'answer', { session: early.session, pos: 0, choice: 'a' }, end - 1000);
+  const before = await call(env, 'results', undefined, end);
+  assert.equal(before.players, 1);
+  assert.equal((await call(env, 'answer', { session: early.session, pos: 1, choice: 'a' }, end)).status, 403);
+  // The same phone and personal link, a new visitor with that link, and a new visitor without one.
+  for (const body of [{ session: early.session, code: 'counted1' }, { code: 'counted1' }, {}]) {
+    const late = await call(env, 'session', body, end);
+    assert.ok(late.late && late.session !== early.session && late.clips.length === 24);
+    assert.equal((await call(env, 'check', { session: late.session, picks: ['चाय', 'सुबह'] }, end)).saved, true);
+    for (let pos = 0; pos < 24; pos++) assert.equal((await call(env, 'answer', { session: late.session, pos, choice: 'a' }, end)).saved, true);
+    assert.equal((await call(env, 'score', { session: late.session }, end)).total, 24);
+    // Coming back with the personal link in the address continues the same run.
+    assert.deepEqual([(await call(env, 'session', { ...body, session: late.session }, end)).session, (await call(env, 'session', { ...body, session: late.session }, end)).next], [late.session, 24]);
+  }
+  assert.deepEqual(await call(env, 'results', undefined, end), before);
+  assert.equal((await call(env, 'session', { mode: 'read' }, end)).status, 403);
+  assert.equal(early.late, undefined);
+});
+
 test('public sessions never count', async () => {
   const env = game({ CLOSES_AT: '2026-01-01T00:00:00Z' }, { players: 6 });
   env.DB.raw.prepare("INSERT INTO sessions VALUES ('p','sample','public',0,'computer',0)").run();

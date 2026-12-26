@@ -149,3 +149,17 @@ Added on 2026-12-26, before any personal listener link was sent and before anyon
 2. The two voices are compared only if both pass the first check. If one passes, the page says which one, and stops there.
 3. This replaces "the voices are still compared" in point 4 of the first check, and it narrows points 4 and 6 above.
 4. Next to each likely range, the page shows how many listeners it rests on.
+
+### The answer is about these lines only
+
+Added on 2026-12-26, before any personal listener link was sent and before anyone was counted.
+
+1. The likely ranges are built from differences between listeners. They do not cover differences between lines. A few odd lines can pull the result, and other lines could give another result. In a simulation, a voice that people followed on 5 odd leaning lines and only guessed at on the rest was still said to beat its words in about 4 studies out of 10.
+2. So the page says "On these N lines, this voice beat its words" or "On these N lines, the words beat this voice", and says next to it what the ranges leave out.
+3. Each line gets only about 3 answers per voice where the voice goes against the words. The page lists every line, but we don't draw conclusions from single lines.
+
+## Playing after counting closes
+
+Added on 2026-12-26, before any personal listener link was sent and before anyone was counted.
+
+Counting closes at 6 PM IST on Dec 29. After that, anyone who can open the game can still play it. Those runs are kept apart and never count, with or without a personal link. A run that was started before closing stops at closing: its earlier answers stay in the results, and nothing is added.

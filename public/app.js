@@ -18,6 +18,7 @@ if (reading) {
   $('how').textContent = 'Har line padho aur batao: bolne wala kaise bola hoga?';
   $('ask').textContent = 'Kaise bola hoga?';
   $('listen').hidden = true;
+  $('again').hidden = true;
   document.querySelector('[data-pick=x]').textContent = 'Kuch bhi ho sakta hai';
 }
 
@@ -185,6 +186,7 @@ async function ask() {
 $('go').onclick = () => { step('start'); if (check) ask(); else show(); };
 $('listen').onclick = listen;
 $('next').onclick = forward;
+$('again').onclick = () => location.reload(); // opens a run that never counts
 for (const b of picks()) b.onclick = () => pick(b.dataset.pick);
 
 async function open() {
@@ -196,6 +198,10 @@ async function open() {
     keep();
     clips = game.clips;
     check = game.check ?? null;
+    if (game.late) {
+      $('late').hidden = false;
+      $('saved').textContent = 'Yeh jawab results mein nahi jude, kyunki ginti band ho chuki thi.';
+    }
     pos = game.next + state.pending.length;
     $('bar').max = clips.length;
     $('go').disabled = false;

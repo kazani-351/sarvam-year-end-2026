@@ -35,11 +35,13 @@ async function openSession(body, request, env, now) {
   const reading = body.mode === 'read' && Boolean(env.READ_SET);
   const set = reading ? env.READ_SET : env.GAME_SET;
   let session = await sessionOf(env, body.session);
-  const code = typeof body.code === 'string' && /^[a-z0-9]{8}$/.test(body.code) ? body.code : null;
+  // After closing, anyone can still play, in a new 'late' run that never counts. Personal codes mean nothing then.
+  const late = closed(env, now);
+  if (late && reading) return fail(403, 'closed');
+  const code = !late && typeof body.code === 'string' && /^[a-z0-9]{8}$/.test(body.code) ? body.code : null;
   // A second person can use the same phone with their own link. They get their own run.
   const owner = session && code ? await env.DB.prepare('SELECT code FROM runs WHERE session = ?').bind(session.id).first() : null;
-  if (session?.set_name !== set || (code && !reading && owner?.code !== code && !(await isUnknown(env, code)))) {
-    if (closed(env, now)) return fail(403, 'closed');
+  if (session?.set_name !== set || (late && session.link !== 'late') || (code && !reading && owner?.code !== code && !(await isUnknown(env, code)))) {
     // Someone who has read the lines can't be a counted listener, and the other way round.
     const other = await sessionOf(env, body.other);
     const keyed = hasKey(request, env);
@@ -47,14 +49,14 @@ async function openSession(body, request, env, now) {
     const person = keyed && !reading && code ? await env.DB.prepare('SELECT * FROM people WHERE code = ?').bind(code).first() : null;
     // Someone who already heard these clips in the public game on this phone can't be counted either.
     const heard = session?.set_name === set && session.link === 'public' && (await answered(env, session.id)) > 0;
-    const link = reading ? (!keyed ? 'read-public' : other?.set_name === env.READ_FOR ? 'read-seen' : 'read')
+    const link = late ? 'late' : reading ? (!keyed ? 'read-public' : other?.set_name === env.READ_FOR ? 'read-seen' : 'read')
       : !person || heard || (other && isReader(other) && env.READ_FOR === set) ? 'public' : person.kind === 'test' ? 'test' : 'invite';
     // Invited people are never slowed down. Everyone else shares a limit per network address, which is not stored.
     if (!person && !(await allowed(env.NEW_GAMES, request))) return fail(429, 'slow down');
     const { n } = await env.DB.prepare('SELECT COUNT(*) AS n FROM sessions WHERE set_name = ? AND link = ?').bind(set, link).first();
     // Repeat runs don't use up a place, so the four versions of the game stay evenly shared between people.
     const place = person ? (await env.DB.prepare('SELECT COUNT(DISTINCT r.code) AS n FROM runs r JOIN sessions s ON s.id = r.session WHERE s.set_name = ? AND s.link = ? AND r.code <> ?').bind(set, link, code).first()).n : n;
-    if (n >= (link === 'public' || link === 'read-public' ? MAX_PUBLIC : MAX_SESSIONS)) return fail(503, 'full');
+    if (n >= (['public', 'read-public', 'late'].includes(link) ? MAX_PUBLIC : MAX_SESSIONS)) return fail(503, 'full');
     if (person) {
       const { runs } = await env.DB.prepare('SELECT COUNT(*) AS runs FROM runs WHERE code = ?').bind(code).first();
       if (runs >= MAX_RUNS_PER_CODE) return fail(429, 'slow down');
@@ -68,13 +70,13 @@ async function openSession(body, request, env, now) {
   const check = needsCheck(env, session) && !(await checked(env, session.id))
     ? { check: CHECK.map(({ q, choices }) => ({ q, choices: [...choices].sort() })) } : {};
   // Never add the voice, the meaning or the text lean here.
-  return json({ ...check, session: session.id, next: await answered(env, session.id), clips: clips.map((c) => ({ file: c.file, words: c.words, a: c.label_a, b: c.label_b })) });
+  return json({ ...check, ...(late && { late }), session: session.id, next: await answered(env, session.id), clips: clips.map((c) => ({ file: c.file, words: c.words, a: c.label_a, b: c.label_b })) });
 }
 
 async function saveAnswer(body, env, now) {
   const session = await sessionOf(env, body.session);
   if (!session) return fail(404, 'no session');
-  if (closed(env, now)) return fail(403, 'closed');
+  if (closed(env, now) && session.link !== 'late') return fail(403, 'closed');
   const clips = await planFor(env, session);
   const { pos, choice } = body;
   if (!Number.isInteger(pos) || pos < 0 || pos >= clips.length || !['a', 'b', 'x'].includes(choice)) return fail(400, 'bad answer');
@@ -97,7 +99,7 @@ async function score(body, env) {
 async function saveCheck(body, env, now) {
   const session = await sessionOf(env, body.session);
   if (!session) return fail(404, 'no session');
-  if (closed(env, now)) return fail(403, 'closed');
+  if (closed(env, now) && session.link !== 'late') return fail(403, 'closed');
   if (!Array.isArray(body.picks) || body.picks.length !== CHECK.length) return fail(400, 'bad check');
   const passed = CHECK.every(({ choices }, i) => body.picks[i] === choices[0]) ? 1 : 0;
   // The first try counts. A second one changes nothing.
