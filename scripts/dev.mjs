@@ -45,7 +45,7 @@ createServer(async (req, res) => {
     const chunks = [];
     let size = 0;
     for await (const c of req) { size += c.length; if (size > 9000) { res.writeHead(413).end(); return; } chunks.push(c); }
-    const r = await site.fetch(new Request(new URL(req.url, 'http://local'), { method: req.method, headers: { 'user-agent': req.headers['user-agent'] ?? '', cookie: req.headers.cookie ?? '' }, body: req.method === 'POST' ? Buffer.concat(chunks) : undefined }), env);
+    const r = await site.fetch(new Request(new URL(req.url, 'http://local'), { method: req.method, headers: Object.fromEntries(['user-agent', 'cookie', 'content-type', 'x-key'].map((k) => [k, req.headers[k] ?? ''])), body: req.method === 'POST' ? Buffer.concat(chunks) : undefined }), env);
     res.writeHead(r.status, Object.fromEntries(r.headers));
     res.end(Buffer.from(await r.arrayBuffer()));
   } catch (e) {
