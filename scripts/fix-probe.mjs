@@ -6,7 +6,7 @@ import { randomInt, randomBytes, createHash } from 'node:crypto';
 import { prepare } from './prepare.mjs';
 import { cutLead, plain } from './cut.mjs';
 
-const KEY = process.env.SARVAM_API_KEY, MAX_RUPEES = Number(process.env.MAX_RUPEES ?? 4.2), TAKES = 3;
+const KEY = process.env.SARVAM_API_KEY, MAX_RUPEES = Number(process.env.MAX_RUPEES ?? 20), TAKES = 3;
 if (!KEY) throw Error('Set SARVAM_API_KEY');
 const { lines } = JSON.parse(readFileSync('probe/lines.json', 'utf8'));
 const dir = 'private/fix-probe';
@@ -55,15 +55,15 @@ async function suggest(line) {
   const ask = `A Hindi text to speech voice must say this line so that listeners hear the speaker is ${line.want}: "${line.text}"
 The words alone sound ${line.words}, so the delivery has to carry the feeling. The voice has no emotion setting. It takes its mood from the sentence just before the line and from three numbers.
 Reply with JSON only, with these keys:
-"lead": one natural Hindi sentence in Devanagari, 3 to 9 words, that the same speaker says just before the line and that makes the ${line.want} mood clear. It is cut off later. Do not repeat the line.
+"lead": one natural Hindi sentence in Devanagari, 3 to 9 words, that the same speaker says just before the line and that makes the ${line.want} mood clear. We remove this sentence from the recording afterwards, so listeners never hear it. Do not repeat the line.
 "pace": a number from 0.8 to 1.25, where 1 is normal.
 "pitch": a number from -0.3 to 0.3, where 0 is normal.
 "temperature": a number from 0.3 to 1, where 0.6 is normal and higher is more expressive.
 "reword": another way to say the same thing in Hindi whose words already sound ${line.want}.
 "why": one short English sentence.`;
   for (let tries = 1; tries <= 3; tries++) {
-    pay(0.03);
-    const r = await call('v2/chat/completions', { model: 'sarvam-105b', reasoning_effort: null, temperature: 0.3, max_tokens: 500, messages: [{ role: 'user', content: ask }] });
+    pay(0.12);
+    const r = await call('v2/chat/completions', { model: 'sarvam-105b', reasoning_effort: 'low', max_tokens: 4000, messages: [{ role: 'user', content: ask }] });
     try {
       const s = JSON.parse(r.choices[0].message.content.match(/\{[\s\S]*\}/)[0]), words = s.lead.trim().split(/\s+/).length;
       if (words >= 3 && words <= 9 && /^[\u0900-\u097F\s,!?.'"-]+$/.test(s.lead) && !plain(s.lead).includes(plain(line.text)) && inside(s.pace, 0.8, 1.25) && inside(s.pitch, -0.3, 0.3) && inside(s.temperature, 0.3, 1)) return { ...s, tries };
