@@ -8,17 +8,16 @@ const TEXT = {
     thanks: 'Ho gaya. Shukriya!', why: 'Tumhare jawab bina naam ke save ho gaye. Inse pata chalega ki ye AI awaaz sahi matlab pahuncha rahi hai ya nahi.', own: 'Apni line test karo', over: 'Ye test khatam ho chuka hai. Aane ke liye shukriya.', first: 'Pehle dono sawaalon ka jawab do.',
     kind: 'Pyaar se', happy: 'Khushi se', calm: 'Aaram se', sad: 'Dukh se', angry: 'Gusse mein', scared: 'Darr ke' },
 };
-const NAME = { en: 'English', bn: 'Bengali', gu: 'Gujarati', kn: 'Kannada', ml: 'Malayalam', mr: 'Marathi', pa: 'Punjabi', ta: 'Tamil', te: 'Telugu', hi: 'Hindi' };
 const test = new URLSearchParams(location.search).get('t') ?? '';
 const STORE = `tool-listen-${test}`;
 let t = TEXT.en, cards = [], pos = 0, session = load(STORE, null);
 
-function speak(lang) {
+function speak(lang, name = '') {
   const code = lang.slice(0, 2);
   t = TEXT[code] ?? TEXT.en;
   document.documentElement.lang = code === 'hi' ? 'hi-Latn' : 'en';
   $('words').lang = code;
-  $('knowq').textContent = t.know(NAME[code]);
+  $('knowq').textContent = t.know(name);
   for (const [id, key] of [['hook', 'hook'], ['heardq', 'heard'], ['start', 'start'], ['question', 'question'], ['x', 'x'], ['thanks', 'thanks'], ['why', 'why'], ['own', 'own']]) $(id).textContent = t[key];
   for (const id of ['know', 'heard']) $(id).replaceChildren(h('option', { value: '', textContent: t.pick }), h('option', { value: 'yes', textContent: t.yes }), h('option', { value: 'no', textContent: t.no }));
 }
@@ -30,39 +29,46 @@ function show() {
   $('count').textContent = pos < cards.length ? `${pos + 1} / ${cards.length}` : '';
   if (pos >= cards.length) { hush(); only('end'); return; }
   only('play');
+  hush();
   $('words').textContent = cards[pos].words;
   $('hear').textContent = t.hear;
   for (const [id, f] of [['a', cards[pos].pair[0]], ['b', cards[pos].pair[1]]]) { $(id).textContent = t[f]; $(id).onclick = () => pick(f); }
   $('x').onclick = () => pick('x');
   for (const id of ['a', 'b', 'x']) $(id).disabled = true;
+  $('hear').disabled = false;
+  if (pos) $('hear').focus();
   // Loaded early, so the first tap plays at once and a weak signal doesn't stop the test.
   for (const c of cards.slice(pos, pos + 3)) fetchClip(c.clip).catch(() => {});
 }
 $('hear').onclick = async () => {
+  const at = pos;
   try {
-    await play(cards[pos].clip);
+    await play(cards[at].clip);
+    if (at !== pos || $('hear').disabled) { hush(); return; }
     $('msg').textContent = '';
     $('hear').textContent = t.again;
     for (const id of ['a', 'b', 'x']) $(id).disabled = false;
   } catch (e) { if (e.name !== 'AbortError') $('msg').textContent = 'The clip didn\'t play. Tap again.'; }
 };
 async function pick(choice) {
+  const at = pos;
   hush();
-  for (const id of ['a', 'b', 'x']) $(id).disabled = true;
+  for (const id of ['hear', 'a', 'b', 'x']) $(id).disabled = true;
   try {
-    await api('answer', { session, pos, choice });
+    await api('answer', { session, pos: at, choice });
     $('msg').textContent = '';
-    pos++;
+    pos = at + 1;
     show();
   } catch (e) {
+    if (e.status === 409) { join().catch((x) => { $('msg').textContent = say(x); }); return; } // out of step: ask the server where we are
     $('msg').textContent = say(e);
-    for (const id of ['a', 'b', 'x']) $(id).disabled = false;
+    for (const id of ['hear', 'a', 'b', 'x']) $(id).disabled = false;
   }
 }
 
 async function join(extra = {}) {
   const r = await api('join', { test, session: session ?? undefined, ...extra });
-  speak(r.lang);
+  speak(r.lang, r.language);
   if (r.over) { $('thanks').textContent = t.over; $('why').hidden = true; only('end'); return; }
   if (r.ask) { $('how').textContent = t.how(r.lines); only('ask'); return; }
   ({ session, cards, next: pos } = r);
@@ -81,4 +87,6 @@ $('start').onclick = async () => {
 };
 document.addEventListener('visibilitychange', () => { if (document.hidden) hush(); });
 speak('en');
-join().catch((e) => { $('msg').textContent = say(e); });
+(async function first() {
+  try { await join(); $('msg').textContent = ''; } catch (e) { $('msg').textContent = say(e); if (e.status !== 404 && e.message !== 'full') setTimeout(first, 3000); }
+}());

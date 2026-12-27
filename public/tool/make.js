@@ -12,7 +12,7 @@ const { languages, limits } = await api('about').catch(() => ({ languages: {}, l
 const percent = (x) => `${Math.round(x * 100)}%`;
 const meter = (x, want) => h('div', { className: 'meter' }, `The words alone sound ${FEELING[want].toLowerCase()}: ${percent(x)}`, h('div', { className: 'track' }, h('i', { style: `width:${percent(x)}` })));
 const feelings = (l, key, label, n) => {
-  const s = h('select', { id: `${key}${n}`, onchange: () => { l[key] = s.value; l.lean = l.options = undefined; keep(); draw(); } }, Object.entries(FEELING).map(([v, t]) => h('option', { value: v, textContent: t, selected: v === l[key] })));
+  const s = h('select', { id: `${key}${n}`, onchange: () => { l[key] = s.value; l.lean = l.options = undefined; keep(); draw(); $(s.id).focus(); } }, Object.entries(FEELING).map(([v, t]) => h('option', { value: v, textContent: t, selected: v === l[key] })));
   return h('div', {}, h('label', { for: s.id }, label), s);
 };
 
@@ -24,11 +24,12 @@ function card(l, n) {
   const ask = h('button', { textContent: l.options ? 'Suggest again' : 'Suggest new wording', async onclick() {
     ask.disabled = true;
     note.textContent = 'Reading your line. New wording takes about 15 seconds.';
-    const q = { lang: draft.lang, text: old.value, want: l.want, risk: l.risk };
+    const q = { lang: draft.lang, text: l.old, want: l.want, risk: l.risk };
     try {
-      l.lean = (await api('words', q)).lean;
-      l.options = (await api('reword', q)).options;
-      if (q.text !== old.value) l.lean = l.options = undefined;
+      const { lean } = await api('words', q), { options } = await api('reword', q);
+      // If anything changed while we waited, these answers belong to the old question.
+      if (draft.lang !== q.lang || l.old !== q.text || l.want !== q.want || l.risk !== q.risk || !box.isConnected) { note.textContent = 'You changed the line, so ask again.'; ask.disabled = false; return; }
+      Object.assign(l, { lean, options });
       keep();
       const fresh = card(l, n);
       box.replaceWith(fresh);
@@ -75,11 +76,11 @@ $('go').onclick = async () => {
   try {
     const { test, key } = await api('create', { lang: draft.lang, voice: draft.voice, people: draft.people, parent: draft.parent, lines: draft.lines.map(({ old, new: next, want, risk }) => ({ old, new: next, want, risk })) });
     save('tool-tests', [{ test, key, name: draft.lines[0].old, at: Date.now() }, ...load('tool-tests', [])].slice(0, 50));
-    save('tool-draft', null);
     location.href = `/tool/result#${test}.${key}`;
   } catch (e) { $('msg').textContent = say(e); $('go').disabled = false; }
 };
 
+addEventListener('pageshow', (e) => { if (e.persisted) location.reload(); });
 const tests = load('tool-tests', []);
 $('mine').hidden = !tests.length;
 $('tests').replaceChildren(...tests.map((t) => h('li', {}, h('a', { href: `/tool/result#${t.test}.${t.key}` }, t.name), ` (${new Date(t.at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })})`)));

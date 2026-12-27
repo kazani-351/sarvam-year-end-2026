@@ -208,10 +208,11 @@ export default {
   async fetch(request, env) {
     const { open, cookie } = keyCookie(request, env), path = new URL(request.url).pathname;
     if (!open && !isTool(path) && path !== '/style.css') return new Response('Not found', { status: 404 });
-    const answer = path.startsWith('/tool/api/') ? await tool(request, env) : path.startsWith('/api/') ? await handle(request, env) : await env.ASSETS.fetch(request);
+    const answer = path.startsWith('/tool/api/') ? await tool(request, env, Boolean(env.GATE) && hasKey(request, env)) : path.startsWith('/api/') ? await handle(request, env) : await env.ASSETS.fetch(request);
     const r = new Response(answer.body, answer);
     r.headers.set('referrer-policy', 'no-referrer');
     r.headers.set('x-content-type-options', 'nosniff');
+    if (isTool(path)) r.headers.set('content-security-policy', "default-src 'self'; media-src blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'");
     if (env.OPEN !== '1') r.headers.set('x-robots-tag', 'noindex, nofollow');
     if (cookie) r.headers.set('set-cookie', cookie);
     return r;

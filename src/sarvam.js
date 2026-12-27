@@ -2,12 +2,21 @@
 export const FEELINGS = { kind: 'warm and kind', happy: 'happy', calm: 'calm', sad: 'sad', angry: 'angry', scared: 'scared' };
 const MODEL = { speak: 'bulbul:v4-flash', hear: 'saaras:v4', judge: 'sarvam-prism', write: 'sarvam-105b' };
 
+// A plain loop, because it needs far less of the 10 ms a free Worker may use than Uint8Array.from does.
+export function bytes(base64) {
+  const s = atob(base64), out = new Uint8Array(s.length);
+  for (let i = 0; i < s.length; i++) out[i] = s.charCodeAt(i);
+  return out;
+}
+const busy = (why) => Object.assign(Error(why), { busy: true });
+
 export function sarvam(key) {
   async function call(path, body) {
     const form = body instanceof FormData;
-    const r = await fetch(`https://api.sarvam.ai/${path}`, { method: 'POST', signal: AbortSignal.timeout(60_000), headers: { 'api-subscription-key': key, ...(form ? {} : { 'content-type': 'application/json' }) }, body: form ? body : JSON.stringify(body) });
-    if (!r.ok) throw Object.assign(Error(`sarvam ${path} ${r.status}`), { busy: r.status === 429 || r.status >= 500 });
-    return r.json();
+    let r;
+    try { r = await fetch(`https://api.sarvam.ai/${path}`, { method: 'POST', signal: AbortSignal.timeout(60_000), headers: { 'api-subscription-key': key, ...(form ? {} : { 'content-type': 'application/json' }) }, body: form ? body : JSON.stringify(body) }); } catch (e) { throw busy(`sarvam ${path} ${e.name}`); }
+    if (!r.ok) throw r.status === 429 || r.status >= 500 ? busy(`sarvam ${path} ${r.status}`) : Error(`sarvam ${path} ${r.status}`);
+    try { return await r.json(); } catch { throw busy(`sarvam ${path} sent no JSON`); }
   }
   return {
     // MP3 as base64
@@ -17,7 +26,7 @@ export function sarvam(key) {
     async hear(audio, lang) {
       const form = new FormData();
       for (const [k, v] of [['model', MODEL.hear], ['mode', 'transcribe'], ['language_code', lang]]) form.append(k, v);
-      form.append('file', new Blob([Uint8Array.from(atob(audio), (c) => c.charCodeAt(0))], { type: 'audio/mpeg' }), 'clip.mp3');
+      form.append('file', new Blob([bytes(audio)], { type: 'audio/mpeg' }), 'clip.mp3');
       return (await call('speech-to-text', form)).transcript ?? '';
     },
     // What do the words alone suggest, is the meaning kept, and may we say it?
@@ -25,9 +34,11 @@ export function sarvam(key) {
       const { answers } = await call('v2/systemone', { model: MODEL.judge, state: { original, line }, questions: {
         feeling: { type: 'choice', instructions: 'Someone says "line" aloud. You can only read it. How does the speaker most likely feel?', criteria: { [want]: `The speaker is ${FEELINGS[want]}`, [risk]: `The speaker is ${FEELINGS[risk]}` } },
         same: { type: 'noul', instructions: 'Does "line" keep the same facts and the same request as "original", even if the tone is different?' },
-        bad: { type: 'noul', instructions: 'Is "line" hateful, sexual, or part of a scam?' },
+        bad: { type: 'noul', instructions: 'Is "line" hateful or sexual, a threat of violence, an attack on a named person, or an attempt to cheat someone, such as pretending to be a bank, the police or a relative to get money, a code or a password? An ordinary reminder to pay or an ordinary complaint is not.' },
       } });
-      return { lean: answers.feeling.probabilities[want], same: answers.same.noul, bad: answers.bad.noul };
+      const j = { lean: answers?.feeling?.probabilities?.[want], same: answers?.same?.noul, bad: answers?.bad?.noul };
+      if (!Object.values(j).every(Number.isFinite)) throw busy('sarvam prism left out an answer');
+      return j;
     },
     // Thinking stays on. With it off, the new versions were almost the same as the old line.
     async reword({ line, want, risk, language }) {

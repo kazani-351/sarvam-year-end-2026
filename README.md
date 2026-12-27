@@ -6,7 +6,7 @@ The words stay the same. Only the voice tells you what was meant.
 
 A blind listening game in Hindi, built for the Sarvam Year-End Hackathon 2026 (Beta Testers track). You read a line, hear it spoken, and guess whether the speaker was happy, angry or scared. It tests whether a text to speech voice can carry meaning, not only words.
 
-**Status: day 2.** All 96 final clips are made and checked, and no line was dropped. Nobody has listened to them yet. The public game is not live yet.
+**Status: day 3 (Dec 27).** All 96 final clips of the game are made and checked, and no line was dropped. Listeners are playing now, by personal link. The game opens to everybody after counting closes on Dec 29. The tool below is new today.
 
 The answer key stays private until counting closes on Dec 29. Its fingerprint is in [lines/final-key.sha256](lines/final-key.sha256), saved before anyone heard a clip. When the key is published, you can check that it did not change.
 
@@ -22,7 +22,9 @@ The answer key stays private until counting closes on Dec 29. Its fingerprint is
 
 We first tried to change *how* the voice says a line. That failed a small blind check (1 of 3 pairs, [probe/RULE.md](probe/RULE.md)), so the tool changes the words. How the test works and what it may say is in [RETEST.md](RETEST.md).
 
-It works in Hindi, English, Bengali, Gujarati, Kannada, Malayalam, Marathi, Punjabi, Tamil and Telugu. We tried each language with two voices and two sentences: Saaras heard 38 of 40 clips word for word. Only the Hindi has been checked by a Hindi speaker.
+It works in Hindi, English, Bengali, Gujarati, Kannada, Malayalam, Marathi, Punjabi, Tamil and Telugu. On Dec 27 we tried each one with two voices and two sentences, and Saaras heard 38 of 40 clips word for word. You can repeat that with `node scripts/languages.mjs`, which needs a key. Nobody who speaks the other languages has checked the suggested wording yet.
+
+People can make a test only while the day's credit limit lasts. A maker can delete a test at any time. The owner can close the tool at once by setting `TOOL_OFF` to 1.
 
 To run it on your computer with a stand-in for Sarvam, so no key is needed, use `FAKE=1 node scripts/dev.mjs` and open http://127.0.0.1:8791/tool/. With `SARVAM_API_KEY` set and no `FAKE`, the calls are real. On Cloudflare the key is a secret with the same name, and `TOOL_RUPEES_A_DAY` limits the spending.
 

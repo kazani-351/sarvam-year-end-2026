@@ -15,15 +15,15 @@ export function words({ say: verdict, people, old, new: next, of }, state, tries
     old: ['People understood the old version more often', `${old} of ${of} answers right, against ${next} of ${of} for the new one. Luck alone makes a gap this big less than 1 time in 20. Keep the old one.`],
     unclear: ['No clear difference', `${next} of ${of} answers right for the new version, ${old} of ${of} for the old one. The change may still help a little. A test this small often misses that.`],
   }[verdict];
-  return [out[0], out[1], 'This is about these lines and these listeners.', tries > 1 && `This is try number ${tries} on these lines. Try often enough and one version wins by luck.`].filter(Boolean);
+  return [out[0], out[1], 'This is about these lines and these listeners. The tool can\'t tell if one person answered twice from two devices.', tries > 1 && `This is try number ${tries} on these lines. Try often enough and one version wins by luck.`].filter(Boolean);
 }
 const link = () => `${location.origin}/tool/listen?t=${test}`;
 
 function version(l, n, which) {
   const c = l.clips[which];
-  if (c) fetchClip(c.id).catch(() => {});
+  if (c) fetchClip(c.id, key).catch(() => {});
   const r = data.result?.by_line[n];
-  const b = h('button', { textContent: 'Play', disabled: !c, 'aria-label': `Play the ${which} version of line ${n + 1}`, onclick: () => play(c.id).catch(() => { $('msg').textContent = 'The clip didn\'t play. Tap again.'; }) });
+  const b = h('button', { textContent: 'Play', disabled: !c, 'aria-label': `Play the ${which} version of line ${n + 1}`, onclick: () => play(c.id, key).catch(() => { $('msg').textContent = 'The clip didn\'t play. Tap again.'; }) });
   return h('div', { className: 'version' }, b, h('p', { lang: data.lang.slice(0, 2) }, l[which]),
     h('small', { className: c && !c.exact ? 'warn' : '' }, `${which === 'old' ? 'Old' : 'New'}. `, !c ? 'Not made yet.' : c.exact ? 'Every word checked.' : `Saaras heard: "${c.heard}". Listen before you send it.`, r ? ` Understood ${r[which]} of ${r.of} times.` : ''));
 }
@@ -37,7 +37,7 @@ function top() {
   const box = $('top');
   if (data.state === 'making') {
     const total = data.lines.length * 2, done = data.lines.reduce((s, l) => s + Object.keys(l.clips).length, 0);
-    const go = h('button', { className: 'main', textContent: 'The clips sound fine. Open the test', disabled: done < total, async onclick() { go.disabled = true; try { await api('open', id); await refresh(); } catch (e) { $('msg').textContent = say(e); go.disabled = false; } } });
+    const go = h('button', { className: 'main', textContent: 'The clips sound fine. Open the test', disabled: done < total, async onclick() { go.disabled = true; try { await api('open', id); save('tool-draft', null); await refresh(); } catch (e) { $('msg').textContent = say(e); go.disabled = false; } } });
     box.replaceChildren(h('p', { className: 'big' }, done < total ? 'Making your clips' : 'Listen to your clips'), h('p', { role: 'status' }, done < total ? `${done} of ${total} ready. Keep this page open.` : 'Check that every clip says the right words. After you open the test, nothing can be changed.'), h('div', { className: 'row' }, go));
     return;
   }
@@ -59,8 +59,18 @@ function top() {
       location.href = '/tool/';
     } })) || '');
 }
-const draw = () => { top(); lines(); };
-async function refresh() { data = await api('result', id); draw(); }
+const drop = () => h('button', { className: 'plain', textContent: 'Delete this test', async onclick() {
+  if (!confirm('This deletes the lines, clips and answers for good. Delete?')) return;
+  try { await api('remove', id); save('tool-tests', load('tool-tests', []).filter((x) => x.test !== test)); location.href = '/tool/'; } catch (e) { $('msg').textContent = say(e); }
+} });
+const draw = () => { top(); lines(); if (!sample) $('lines').append(drop()); };
+async function refresh() {
+  const next = await api('result', id);
+  // Redrawing would throw away the focus and the selected link, so it happens only when something changed.
+  if (JSON.stringify(next) === JSON.stringify(data)) return;
+  data = next;
+  draw();
+}
 
 async function make() {
   const jobs = data.lines.flatMap((l, n) => ['old', 'new'].filter((v) => !l.clips[v]).map((version) => ({ n, version })));

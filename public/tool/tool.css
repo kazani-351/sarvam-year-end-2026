@@ -1,4 +1,5 @@
 .tool main { max-width: 44rem; }
+.tool main.narrow { max-width: 30rem; }
 .tool h2 { font-size: 1.35rem; line-height: 1.25; margin: 36px 0 8px; }
 .tool label { display: block; color: var(--mute); margin: 12px 0 4px; }
 .tool input, .tool select, .tool textarea { font: inherit; width: 100%; min-height: 48px; padding: 10px 12px; border: 2px solid var(--edge); border-radius: 12px; background: var(--card); color: var(--ink); margin: 0; }
@@ -8,7 +9,6 @@
 .flat .version small { grid-column: 1; }
 .tool textarea { font-family: "Kohinoor Devanagari", "Noto Sans Devanagari", system-ui, sans-serif; font-size: 1.2rem; resize: vertical; }
 .two { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
-@media (max-width: 420px) { .two.wide-only { grid-template-columns: 1fr; } }
 .item { border-top: 2px solid var(--edge); padding: 16px 0 20px; }
 .item > header { align-items: center; }
 .item h3 { margin: 0; font-size: 1.1rem; }

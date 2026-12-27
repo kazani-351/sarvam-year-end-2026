@@ -22,13 +22,17 @@
   "ratelimits": [
     { "name": "NEW_GAMES", "namespace_id": "2601", "simple": { "limit": 20, "period": 60 } },
     // Calls that cost Sarvam credits. The daily limit in rupees is TOOL_RUPEES_A_DAY.
+    { "name": "TOOL_LISTEN", "namespace_id": "2604", "simple": { "limit": 5, "period": 60 } }, // new listeners on one test
+    { "name": "TOOL_CALLS", "namespace_id": "2605", "simple": { "limit": 120, "period": 60 } },
     { "name": "TOOL_COSTLY", "namespace_id": "2603", "simple": { "limit": 60, "period": 60 } },
     { "name": "ALL_CALLS", "namespace_id": "2602", "simple": { "limit": 600, "period": 60 } }
   ],
   // The secret GATE is set in the dashboard. Without it the site stays shut.
+  // To close /tool/ at once, set TOOL_OFF to 1 in the dashboard.
   // The secret SARVAM_API_KEY is set there too. Without it "test your own line" can't make clips.
   "vars": {
     "TOOL_RUPEES_A_DAY": "60",
+    "TOOL_RUPEES_EACH": "12",
     "GAME_SET": "final",
     "ROUNDS": "1",
     // Two easy Hindi questions first, and the right answer after each guess.

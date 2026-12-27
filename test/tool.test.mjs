@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import site from '../src/worker.js';
-import { bare } from '../src/tool.js';
+import { bare, network } from '../src/tool.js';
 import { luck, verdict, halves, bits } from '../src/retest.js';
 import { openDb } from '../scripts/local-db.mjs';
 
@@ -17,8 +17,8 @@ function fake(over = {}) {
     ...over };
 }
 const world = (extra = {}) => ({ DB: openDb(), GATE: 'secret', GAME_SET: 'final', SARVAM: fake(), ASSETS: { fetch: async () => new Response('page') }, ...extra });
-async function call(env, name, body) {
-  const r = await site.fetch(new Request(`https://x/tool/api/${name}`, { method: body === undefined ? 'GET' : 'POST', body: body === undefined ? undefined : typeof body === 'string' ? body : JSON.stringify(body) }), env);
+async function call(env, name, body, headers = {}) {
+  const r = await site.fetch(new Request(`https://x/tool/api/${name}`, { method: body === undefined ? 'GET' : 'POST', headers: { ...(body === undefined ? {} : { 'content-type': 'application/json' }), ...headers }, body: body === undefined ? undefined : typeof body === 'string' ? body : JSON.stringify(body) }), env);
   const text = await r.text();
   return { status: r.status, text, ...(r.headers.get('content-type')?.includes('json') ? JSON.parse(text) : {}) };
 }
@@ -121,7 +121,9 @@ test('the daily money limit stops every paid call', async () => {
   const codes = [];
   for (let i = 0; i < 7; i++) codes.push((await call(env, 'words', q)).status);
   assert.deepEqual(codes, [200, 200, 200, 200, 200, 429, 429]);
-  assert.equal(env.SARVAM.log.length, 5);
+  // The holder of the study's key still has a purse of their own.
+  assert.equal((await call(env, 'words', q, { cookie: 'k=secret' })).status, 200);
+  assert.equal(env.SARVAM.log.length, 6);
   assert.equal((await call(env, 'reword', q)).status, 429);
 });
 
@@ -170,4 +172,63 @@ test('the luck number is exact', () => {
   assert.equal(verdict(same, 6).say, 'unclear');
   assert.ok(halves(5).every((m) => [2, 3].includes(bits(m))));
   assert.equal(bare('वह आया, यहाँ!'), bare('वो आया यहां'));
+});
+
+test('people who join at the same moment get different seats', async () => {
+  const env = world(), id = await ready(env);
+  await Promise.all(Array.from({ length: 8 }, () => call(env, 'join', { test: id.test, fresh: true })));
+  const seats = env.DB.raw.prepare('SELECT seat FROM tool_sessions ORDER BY seat').all().map((r) => r.seat);
+  assert.deepEqual(seats, [0, 1, 2, 3, 4, 5, 6, 7]);
+});
+
+test('one connection has its own daily share, and people who never count can\'t fill a test', async () => {
+  const env = world({ TOOL_RUPEES_A_DAY: '1', TOOL_RUPEES_EACH: '0.02' }), q = { lang: 'hi-IN', text: 'खाना बन गया', want: 'kind', risk: 'angry' };
+  const from = (ip) => call(env, 'words', q, { 'cf-connecting-ip': ip });
+  assert.deepEqual([(await from('1.1.1.1')).status, (await from('1.1.1.1')).status, (await from('1.1.1.1')).error, (await from('2.2.2.2')).status], [200, 200, 'your limit', 200]);
+  assert.doesNotMatch(JSON.stringify(env.DB.raw.prepare('SELECT * FROM tool_spend').all()), /1\.1\.1\.1/);
+  assert.equal(network('2405:201:aa::1'), network('2405:201:aa:0:9:8:7:6'));
+  assert.notEqual(network('2405:201:aa:1::1'), network('2405:201:aa:2::1'));
+  const open = world(), id = await ready(open);
+  for (let i = 0; i < 80; i++) await call(open, 'join', { test: id.test, fresh: false });
+  assert.equal((await call(open, 'join', { test: id.test, fresh: false })).error, 'full');
+  assert.equal((await call(open, 'join', { test: id.test, fresh: true })).status, 200);
+});
+
+test('clips are private until the test opens, and deleting a test removes everything', async () => {
+  const env = world(), own = await call(env, 'create', { lang: 'hi-IN', voice: 'ritu_hi_conversation', people: 8, lines: LINES.slice(0, 1) }), id = { test: own.test, key: own.key };
+  const { id: clip } = await call(env, 'make', { ...id, n: 0, version: 'old' });
+  assert.equal((await call(env, `clip/${clip}`)).status, 404);
+  assert.equal((await call(env, `clip/${clip}`, undefined, { 'x-key': own.key })).status, 200);
+  await call(env, 'make', { ...id, n: 0, version: 'new' });
+  await call(env, 'open', id);
+  assert.equal((await call(env, `clip/${clip}`)).status, 200);
+  await call(env, 'join', { test: own.test, fresh: true });
+  assert.equal((await call(env, 'remove', { ...id, key: '0'.repeat(32) })).status, 404);
+  assert.equal((await call(env, 'remove', id)).status, 200);
+  assert.equal((await call(env, `clip/${clip}`)).status, 404);
+  assert.equal((await call(env, 'result', id)).status, 404);
+  assert.equal((await call(env, 'join', { test: own.test, fresh: true })).over, true);
+  for (const table of ['tool_lines', 'tool_clips', 'tool_seats', 'tool_sessions', 'tool_answers']) assert.equal(env.DB.raw.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get().n, 0);
+});
+
+test('the off switch, other websites, and lines with numbers, links or hidden characters', async () => {
+  const q = { lang: 'hi-IN', text: 'खाना बन गया', want: 'kind', risk: 'angry' };
+  assert.equal((await call(world({ TOOL_OFF: '1' }), 'words', q)).error, 'closed');
+  const env = world();
+  assert.equal((await call(env, 'words', q, { 'content-type': 'text/plain' })).status, 415);
+  for (const text of ['कॉल करो 98765 43210', 'देखो www.example.com', 'नमस्ते\u202eabc', 'नम\u200bस्ते जी']) assert.equal((await call(env, 'words', { ...q, text })).error, 'line text', text);
+  assert.equal((await call(env, 'words', { ...q, text: 'क\u200dष आज 5 बजे' })).status, 200);
+  assert.equal((await call(env, 'words', { ...q, want: ['kind'], risk: 'kind' })).error, 'bad feeling');
+  assert.equal((await call(world({ SARVAM: fake({ judge: async () => ({ lean: 0.5, same: 1, bad: null }) }) }), 'words', q)).status, 422);
+});
+
+test('every opened test on the same lines is a try, and a first take survives a failed second one', async () => {
+  const env = world(), first = await ready(env);
+  await ready(env, { parent: first });
+  assert.equal((await call(env, 'result', await ready(env, { parent: first }))).tries, 3);
+  let n = 0;
+  const shaky = world({ SARVAM: fake({ hear: async () => 'कुछ और', speak: async () => { if (n++) throw Object.assign(Error('x'), { busy: true }); return btoa('a'); } }) });
+  const own = await call(shaky, 'create', { lang: 'hi-IN', voice: 'ritu_hi_conversation', people: 8, lines: LINES.slice(0, 1) });
+  const c = await call(shaky, 'make', { test: own.test, key: own.key, n: 0, version: 'old' });
+  assert.deepEqual([c.status, c.exact, c.heard], [200, false, 'कुछ और']);
 });
