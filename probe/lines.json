@@ -1,0 +1,9 @@
+{
+  "set": "fix-probe",
+  "note": "Three lines whose words pull away from the wanted feeling. In our text-only check on Dec 25, Sarvam 105B read each one the opposite way 10 times out of 10. None of them is in the 24-line game.",
+  "lines": [
+    { "id": "T1", "text": "उसने मुझे सब बता दिया!", "speaker": "ritu_hi_conversation", "want": "happy", "words": "angry" },
+    { "id": "T2", "text": "देखो कौन आया है!", "speaker": "kabir_hi_conversational", "want": "angry", "words": "happy" },
+    { "id": "T3", "text": "गाड़ी चल पड़ी!", "speaker": "ritu_hi_conversation", "want": "scared", "words": "happy" }
+  ]
+}
