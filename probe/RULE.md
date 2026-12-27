@@ -40,9 +40,9 @@ Prism also read each line without sound. That was not in the rule and decided no
 | देखो कौन आया है! | angry | happy | can't tell | no difference |
 | गाड़ी चल पड़ी! | scared | **scared** | can't tell | no difference |
 
-"After" was closer in 1 of 3 pairs. By the rule, **we don't build the fix step this way.** Each version got its feeling across once.
+"After" was closer in 1 of 3 pairs. By the rule, **we don't build the fix step this way.** Each version got its feeling across once. If every pair were a coin flip, 0 or 1 of 3 would come up half the time, so this doesn't show that the method can't work.
 
-- The one line that improved is also the one where Prism did not see a clash: it read the words as happy (64%). 105B had read them as angry.
+- In the one pair where "after" was closer, Prism did not see a clash: it read the words as happy (64%). 105B had read them as angry. We noticed this afterwards, and it is one line.
 - **The test was not perfectly blind.** Every "after" clip starts with about 0.1 s of silence, and every "before" clip starts at once. We measured this only after the answers were in. The listener was not told.
 - The page showed the wanted feeling below the two clips, and offered only two feelings and "can't tell".
 - This was Bulbul v4 Flash, which has no emotion setting. It says nothing about voices that have one.

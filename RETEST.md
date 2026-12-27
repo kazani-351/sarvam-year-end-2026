@@ -10,8 +10,8 @@ You change how a line is spoken, and you want to know whether people now hear th
 
 1. **Old and new are tested together, in one link.** The old version is tested again next to the new one. An earlier score is never used as the "before" number.
 2. **Every listener is new.** Anyone who heard one of these lines before can listen, but isn't counted.
-3. **Each person hears every line once,** half in the old version and half in the new one. The halves are drawn at random, and the next person gets the opposite halves. Nobody is told that there are two versions. If someone stops early or isn't counted, the next new person gets their halves, and only complete pairs are counted. Otherwise some lines would be heard more often in one version.
-4. **The number of people is chosen before the link goes out.** No scores show until that many have finished, because stopping when the numbers look good gives false wins.
+3. **Each person hears every line once,** half in the old version and half in the new one. The halves are drawn at random, and the next person gets the opposite halves. Nobody is told that there are two versions. If someone hasn't finished or can't be counted, the next new person gets the same halves, and the first of them to finish counts. Only complete pairs of people are counted. Otherwise some lines would be heard more often in one version.
+4. **The number of people is chosen before the link goes out.** No scores show until that many are counted, because stopping when the numbers look good gives false wins.
 5. **Tries are counted.** If this is the third change you have tested on a line, the result says so. Try often enough and one will win by luck.
 
 If you have few friends to ask, don't use them up on the old version alone. Go straight to old against new.
@@ -37,8 +37,8 @@ In the rows with 4 or more lines, the made-up listeners differ from each other, 
 
 | Situation | Words on the screen |
 |---|---|
-| The chosen number isn't reached | "5 of 8 people have finished. Scores open at 8." |
-| Closed early, or fewer than 8 people | "New version: 7 of 9 answers right. Old version: 4 of 9. 3 people answered, which is too few to say if the change helped." |
+| The chosen number isn't reached | "4 of 8 people counted so far. Scores open at 8." |
+| Closed early, or fewer than 8 people | "New version: 9 of 12 answers right. Old version: 5 of 12. 4 people counted, which is too few to say if the change helped." |
 | Fewer than 4 lines | The same counts, then "With so few lines, this can't show if the change helped." |
 | Enough people, clear gap | "People understood the new version more often: 20 of 24 answers, against 11 of 24 for the old one. Luck alone makes a gap this big less than 1 time in 20." |
 | Enough people, no clear gap | "No clear difference: 16 of 24 for the new version, 13 of 24 for the old one. The change may still help a little. A test this small often misses that." |

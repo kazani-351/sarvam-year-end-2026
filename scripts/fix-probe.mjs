@@ -8,6 +8,7 @@ import { cutLead, plain } from './cut.mjs';
 
 const KEY = process.env.SARVAM_API_KEY, MAX_RUPEES = Number(process.env.MAX_RUPEES ?? 20), TAKES = 3;
 if (!KEY) throw Error('Set SARVAM_API_KEY');
+if (!(MAX_RUPEES > 0)) throw Error('MAX_RUPEES must be a number above 0');
 const { lines } = JSON.parse(readFileSync('probe/lines.json', 'utf8'));
 const dir = 'private/fix-probe';
 mkdirSync(dir, { recursive: true });
@@ -42,7 +43,7 @@ async function speak(text, speaker, settings) {
   return Buffer.from(r.audios[0], 'base64');
 }
 
-// What do the words alone suggest? Prism gives a probability for each feeling.
+// What do the words alone suggest? Prism gives a probability for each feeling. It decides nothing here, so a failure doesn't stop the run.
 async function lean(line) {
   pay(0.01);
   const r = await call('v2/systemone', { model: 'sarvam-prism', state: `Someone says this Hindi line at home: "${line.text}"`,
@@ -82,7 +83,7 @@ else {
 }
 const save = () => { writeFileSync(`${keyFile}.new`, JSON.stringify({ spent, pairs }, null, 1)); renameSync(`${keyFile}.new`, keyFile); };
 const done = (clip) => clip.take > 0;
-if (pairs.every((p) => p.clips.every(done))) throw Error('Every clip is already made. Nothing was changed.');
+if (pairs.every((p) => p.clips.every(done)) && existsSync(`${dir}/listen.html`)) throw Error('Everything is already made. Nothing was changed.');
 save();
 
 // clip.take is set only when a take has the right words. 3 takes is the limit over all runs.
@@ -107,7 +108,7 @@ async function make(line, clip) {
 }
 await Promise.all(pairs.map(async (p) => {
   await Promise.all([
-    (async () => { p.prism ??= await lean(p); save(); })(),
+    (async () => { p.prism ??= await lean(p).catch(() => null); save(); })(),
     (async () => { p.tip ??= await suggest(p); save(); await make(p, p.clips.find((c) => c.kind === 'after')); })(),
     make(p, p.clips.find((c) => c.kind === 'before')),
   ]);
