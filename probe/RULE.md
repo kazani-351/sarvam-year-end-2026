@@ -24,3 +24,7 @@ Each version keeps its first take with exactly the right words, at most 3 takes.
 "No difference" counts as not closer.
 
 **What this can't show.** Coin flips would give 3 of 3 one time in 8. One listener and three lines are a reason to go on or to stop, and not a result. This check is never quoted as proof that the fix works.
+
+## Changes made before anyone listened
+
+- **Pause before the line (Dec 27).** On two of the three lines, 105B wrote its extra sentence without a full stop or exclamation mark. The voice then ran straight into the line and left no pause to cut at, so all 3 takes failed. The words were right each time. The script now adds the missing mark, and those two clips were made again from the same suggestions. The other clips were kept.

@@ -10,7 +10,6 @@ const KEY = process.env.SARVAM_API_KEY, MAX_RUPEES = Number(process.env.MAX_RUPE
 if (!KEY) throw Error('Set SARVAM_API_KEY');
 const { lines } = JSON.parse(readFileSync('probe/lines.json', 'utf8'));
 const dir = 'private/fix-probe';
-if (existsSync(`${dir}/KEY.json`)) throw Error(`${dir} is already made. Nothing was changed.`);
 mkdirSync(dir, { recursive: true });
 
 // List prices on 2026-12-27, before tax. Money is counted before a call, so the cap holds.
@@ -74,6 +73,8 @@ Reply with JSON only, with these keys:
 
 async function make(line, kind, tip) {
   const id = randomBytes(5).toString('hex');
+  // Without a mark at the end of the lead, the voice runs on and leaves no pause to cut at.
+  if (tip && !/[।!?.]$/.test(tip.lead.trim())) tip = { ...tip, lead: `${tip.lead.trim()}!` };
   for (let take = 1; take <= TAKES; take++) {
     const file = `${dir}/${id}-take${take}.wav`, cut = `${dir}/${id}-take${take}-cut.wav`;
     writeFileSync(file, await speak(tip ? `${tip.lead} ${line.text}` : line.text, line.speaker, tip ? { pace: tip.pace, pitch: tip.pitch, temperature: tip.temperature } : {}));
@@ -83,14 +84,23 @@ async function make(line, kind, tip) {
   return { id, kind, failed: true };
 }
 
-const pairs = [];
-for (const line of lines) {
-  const words = await lean(line), tip = await suggest(line), clips = [await make(line, 'before'), await make(line, 'after', tip)];
-  if (randomInt(2)) clips.reverse();
-  pairs.push({ ...line, prism: words, tip, clips });
+// A second run keeps every suggestion, finished clip and position, and makes only the clips that failed.
+const keyFile = `${dir}/KEY.json`;
+let pairs;
+if (existsSync(keyFile)) {
+  pairs = JSON.parse(readFileSync(keyFile, 'utf8')).pairs;
+  if (pairs.every((p) => p.clips.every((c) => !c.failed))) throw Error('Every clip is already made. Nothing was changed.');
+  await Promise.all(pairs.flatMap((p) => p.clips.map(async (c, i) => { if (c.failed) p.clips[i] = await make(p, c.kind, c.kind === 'after' ? p.tip : undefined); })));
+} else {
+  pairs = await Promise.all(lines.map(async (line) => {
+    const [words, tip] = await Promise.all([lean(line), suggest(line)]);
+    const clips = await Promise.all([make(line, 'before'), make(line, 'after', tip)]);
+    if (randomInt(2)) clips.reverse();
+    return { ...line, prism: words, tip, clips };
+  }));
+  for (let i = pairs.length - 1; i > 0; i--) { const j = randomInt(i + 1); [pairs[i], pairs[j]] = [pairs[j], pairs[i]]; }
 }
-for (let i = pairs.length - 1; i > 0; i--) { const j = randomInt(i + 1); [pairs[i], pairs[j]] = [pairs[j], pairs[i]]; }
-writeFileSync(`${dir}/KEY.json`, JSON.stringify({ spent, pairs }, null, 1));
+writeFileSync(keyFile, JSON.stringify({ spent, pairs }, null, 1));
 
 const good = pairs.filter((p) => p.clips.every((c) => !c.failed));
 const NAME = { happy: 'Happy', angry: 'Angry', scared: 'Scared' };
