@@ -163,3 +163,7 @@ Added on 2026-12-26, before any personal listener link was sent and before anyon
 Added on 2026-12-26, before any personal listener link was sent and before anyone was counted.
 
 Counting closes at 6 PM IST on Dec 29. After that, anyone who can open the game can still play it. Those runs are kept apart and never count, with or without a personal link. A run that was started before closing stops at closing: its earlier answers stay in the results, and nothing is added.
+
+## The last screen says more
+
+Added on 2026-12-27, after one listener had finished. That listener's recording showed that the game ended with a score and nothing else. The last screen now says why we ask and when the results open. It appears only after the 24th answer, so it can't change any answer.

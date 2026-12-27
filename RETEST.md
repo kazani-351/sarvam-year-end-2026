@@ -1,5 +1,7 @@
 # How the retest works
 
+This is the design behind **Test your own line**, at [/tool/](https://matlab-kya-tha.kazani.workers.dev/tool/). The code is in [src/retest.js](src/retest.js) and [src/tool.js](src/tool.js).
+
 You change how a line is spoken, and you want to know whether people now hear the feeling you meant. "2 of 6 friends got it, now 5 of 6" can't tell you that, for three reasons.
 
 1. **Luck.** Even with 12 different people, a split of 2 of 6 against 5 of 6 comes up 24% of the time when nothing has changed.

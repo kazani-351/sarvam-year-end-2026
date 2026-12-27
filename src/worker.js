@@ -1,4 +1,5 @@
 import { plan } from './plan.js';
+import { tool } from './tool.js';
 import { summarize, leanFromReaders, MIN_READERS } from './stats.js';
 
 const STEPS = new Set(['open', 'start', 'play', 'leave', 'back', 'error', 'end']);
@@ -199,11 +200,15 @@ function keyCookie(request, env) {
   return { open: env.OPEN === '1' || hasKey(request, env) };
 }
 
+// "Test your own line" and the shared stylesheet are open to everybody. The 24-line study stays behind the lock.
+// Encoded or odd paths are never treated as open, so they can't reach a locked file.
+const isTool = (path) => /^\/tool(\/[a-z0-9/.-]*)?$/.test(path) && !path.includes('..');
+
 export default {
   async fetch(request, env) {
-    const { open, cookie } = keyCookie(request, env);
-    if (!open) return new Response('Not found', { status: 404 });
-    const answer = new URL(request.url).pathname.startsWith('/api/') ? await handle(request, env) : await env.ASSETS.fetch(request);
+    const { open, cookie } = keyCookie(request, env), path = new URL(request.url).pathname;
+    if (!open && !isTool(path) && path !== '/style.css') return new Response('Not found', { status: 404 });
+    const answer = path.startsWith('/tool/api/') ? await tool(request, env) : path.startsWith('/api/') ? await handle(request, env) : await env.ASSETS.fetch(request);
     const r = new Response(answer.body, answer);
     r.headers.set('referrer-policy', 'no-referrer');
     r.headers.set('x-content-type-options', 'nosniff');

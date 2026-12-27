@@ -19,6 +19,7 @@ if (reading) {
   $('ask').textContent = 'Kaise bola hoga?';
   $('listen').hidden = true;
   $('again').hidden = true;
+  $('why').hidden = true;
   document.querySelector('[data-pick=x]').textContent = 'Kuch bhi ho sakta hai';
 }
 

@@ -10,6 +10,22 @@ A blind listening game in Hindi, built for the Sarvam Year-End Hackathon 2026 (B
 
 The answer key stays private until counting closes on Dec 29. Its fingerprint is in [lines/final-key.sha256](lines/final-key.sha256), saved before anyone heard a clip. When the key is published, you can check that it did not change.
 
+## Test your own line
+
+**[Open the tool](https://matlab-kya-tha.kazani.workers.dev/tool/)**. It is for anyone who writes lines for an AI voice: payment reminders, delivery calls, voiceovers.
+
+1. **Write.** Type up to six lines and pick the feeling each one should have. Prism says what the words alone suggest.
+2. **Reword.** Sarvam 105B offers new wording. Prism scores each version and warns when the meaning may have changed. You choose.
+3. **Speak.** Bulbul says the old and the new version. Saaras checks that every word is right.
+4. **Send one link.** People listen without knowing that there are two versions. Each person hears every line once.
+5. **See the result.** You get an answer only when enough people have finished. Below that you get counts, and the page says so.
+
+We first tried to change *how* the voice says a line. That failed a small blind check (1 of 3 pairs, [probe/RULE.md](probe/RULE.md)), so the tool changes the words. How the test works and what it may say is in [RETEST.md](RETEST.md).
+
+It works in Hindi, English, Bengali, Gujarati, Kannada, Malayalam, Marathi, Punjabi, Tamil and Telugu. We tried each language with two voices and two sentences: Saaras heard 38 of 40 clips word for word. Only the Hindi has been checked by a Hindi speaker.
+
+To run it on your computer with a stand-in for Sarvam, so no key is needed, use `FAKE=1 node scripts/dev.mjs` and open http://127.0.0.1:8791/tool/. With `SARVAM_API_KEY` set and no `FAKE`, the calls are real. On Cloudflare the key is a secret with the same name, and `TOOL_RUPEES_A_DAY` limits the spending.
+
 ## First finding
 
 One listener, 12 test clips of Sarvam's latest TTS model, 6 lines each spoken in two emotions with the same words. The listener understood 5 of 12 clips. When the voice agreed with what the words suggest, they got 4 of 6. When the voice went against the words, they got 1 of 6. One person is a lead and not a result.
@@ -40,7 +56,8 @@ The lead sentence was added after the latest model scored 1 of 6 lines with the 
 
 - **Text to speech** speaks every line. The emotion is set per clip.
 - **Saaras speech to text** checks that every clip says exactly the right words. A clip that fails is made again, at most 3 times.
-- **Sarvam 105B** read the candidate lines with no sound and guessed the emotion, to find lines whose words do not give the answer away.
+- **Sarvam 105B** read the candidate lines with no sound and guessed the emotion, to find lines whose words do not give the answer away. In the tool, it writes new wording.
+- **Sarvam Prism** gives the tool its scores: what the words alone suggest, and if a new version keeps the meaning.
 
 ## Run it
 

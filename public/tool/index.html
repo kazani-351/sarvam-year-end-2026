@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Test your own line. Matlab Kya Tha?</title>
+<meta name="description" content="Does your AI voice sound the way you mean? Get new wording, send one blind link, and see which version people understand.">
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/tool/tool.css">
+</head>
+<body class="tool">
+<main>
+  <header><h1>Matlab Kya Tha?</h1></header>
+  <p class="big">Does your AI voice sound the way you mean?</p>
+  <p>Type the lines your voice will say. Get new wording where the words give the wrong feeling. Then send one link: people listen without knowing what you changed, and you see which version they understand.</p>
+  <div class="row"><button id="example">Fill in an example</button><a class="button" href="/tool/result?sample=1">See a finished test</a></div>
+
+  <section id="mine" hidden><h2>Your tests on this device</h2><ul id="tests"></ul></section>
+
+  <h2>1. Your lines</h2>
+  <p class="told">Six lines work best. With fewer than four you only get counts. Everybody with the link hears them, so leave out names and private details.</p>
+  <div class="two">
+    <div><label for="lang">Language</label><select id="lang"></select></div>
+    <div><label for="voice">Voice</label><select id="voice"></select></div>
+  </div>
+  <div id="lines"></div>
+  <button id="add">Add a line</button>
+
+  <h2>2. How many people?</h2>
+  <p class="told">Choose now. Scores stay hidden until this many have finished, because stopping when the numbers look good gives false wins.</p>
+  <select id="people" aria-label="How many people"></select>
+
+  <div class="row"><button id="go" class="main">Make the clips</button></div>
+  <p id="msg" role="alert"></p>
+  <p class="told">Made with Sarvam: 105B writes, Prism reads, Bulbul speaks, Saaras checks the words. <a href="https://github.com/kazani-351/sarvam-year-end-2026/blob/main/RETEST.md">How the test works</a></p>
+</main>
+<script type="module" src="/tool/make.js"></script>
+</body>
+</html>

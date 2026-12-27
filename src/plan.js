@@ -10,7 +10,7 @@ function seeded(text) {
   };
 }
 
-function shuffled(list, seed) {
+export function shuffled(list, seed) {
   const random = seeded(seed);
   for (let i = list.length - 1; i > 0; i--) {
     const j = Math.floor(random() * (i + 1));

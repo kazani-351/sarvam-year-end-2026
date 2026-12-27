@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Listen. Matlab Kya Tha?</title>
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/tool/tool.css">
+</head>
+<body class="tool">
+<main style="max-width:30rem">
+  <header><h1>Matlab Kya Tha?</h1><p id="count" aria-live="polite"></p></header>
+  <progress id="bar" value="0" max="1" aria-label="Progress"></progress>
+  <section id="ask" hidden><p id="hook" class="big"></p><p id="how"></p>
+    <label id="knowq" for="know"></label><select id="know"></select>
+    <label id="heardq" for="heard"></label><select id="heard"></select>
+    <div class="row"><button id="start" class="main"></button></div></section>
+  <section id="play" hidden>
+    <p id="words" class="line"></p>
+    <button id="hear" class="main"></button>
+    <p id="question" class="ask"></p>
+    <div class="choices"><button id="a"></button><button id="b"></button><button id="x" class="quiet"></button></div>
+  </section>
+  <section id="end" hidden><p id="thanks" class="big"></p><p id="why"></p><a class="button" href="/tool/" id="own"></a></section>
+  <p id="msg" role="alert"></p>
+</main>
+<script type="module" src="/tool/listen.js"></script>
+</body>
+</html>
