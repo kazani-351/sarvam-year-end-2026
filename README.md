@@ -30,7 +30,7 @@ To run it on your computer with a stand-in for Sarvam, so no key is needed, use 
 
 ## First finding
 
-One listener, 12 test clips of Sarvam's latest TTS model, 6 lines each spoken in two emotions with the same words. The listener understood 5 of 12 clips. When the voice agreed with what the words suggest, they got 4 of 6. When the voice went against the words, they got 1 of 6. One person is a lead and not a result.
+One listener (me, the builder), 12 test clips of Sarvam's latest TTS model, 6 lines each spoken in two emotions with the same words. I understood 5 of 12 clips. When the voice agreed with what the words suggest, I got 4 of 6. When the voice went against the words, I got 1 of 6. One person is a lead and not a result, and I am not a neutral listener.
 
 We then added a lead sentence before each line and planned to check those clips with 3 new listeners. **That check was not finished.** Everyone had the same link, so we could not tell which runs came from new listeners. Nobody looked at the scores. So no new listener has confirmed that the clips carry emotion, and the results page checks that first.
 
@@ -39,6 +39,7 @@ We then added a lead sentence before each line and planned to check those clips 
 - 24 lines, each recorded in both emotions and in two voices: 96 clips.
 - Each player hears every line once, 12 per voice, and is never told which voice it is.
 - Everyone gets a personal link, and only the first run on it counts.
+- For each run of the game, the site saves a random ID, the link's code, the answers, a rough device type (such as "android browser" or "computer") and what happened when: page opened, clip played or failed, player left, came back or finished. It saves no names and no network addresses.
 - The results page first checks whether a voice got any emotion across at all. If neither did, it says so before any other number.
 - Each voice then gets its own answer to "Can an AI voice beat its own words?", with a likely range. A voice that does not pass that first check gets no verdict. The voices are compared once, at the end, and only if both pass. With about 12 listeners, only a big gap would show.
 - If answers change when the voice changes, the voice did it. If they stay the same, the words did.
