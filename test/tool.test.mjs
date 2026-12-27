@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import site from '../src/worker.js';
-import { bare, network } from '../src/tool.js';
+import { bare, network, tool } from '../src/tool.js';
 import { luck, verdict, halves, bits } from '../src/retest.js';
 import { openDb } from '../scripts/local-db.mjs';
 
@@ -121,9 +121,9 @@ test('the daily money limit stops every paid call', async () => {
   const codes = [];
   for (let i = 0; i < 7; i++) codes.push((await call(env, 'words', q)).status);
   assert.deepEqual(codes, [200, 200, 200, 200, 200, 429, 429]);
-  // The holder of the study's key still has a purse of their own.
-  assert.equal((await call(env, 'words', q, { cookie: 'k=secret' })).status, 200);
-  assert.equal(env.SARVAM.log.length, 6);
+  // The study's key is in every listener's link, so it gives no extra money here.
+  assert.equal((await call(env, 'words', q, { cookie: 'k=secret' })).status, 429);
+  assert.equal(env.SARVAM.log.length, 5);
   assert.equal((await call(env, 'reword', q)).status, 429);
 });
 
@@ -189,7 +189,7 @@ test('one connection has its own daily share, and people who never count can\'t 
   assert.equal(network('2405:201:aa::1'), network('2405:201:aa:0:9:8:7:6'));
   assert.notEqual(network('2405:201:aa:1::1'), network('2405:201:aa:2::1'));
   const open = world(), id = await ready(open);
-  for (let i = 0; i < 80; i++) await call(open, 'join', { test: id.test, fresh: false });
+  for (let i = 0; i < 80; i++) await call(open, 'join', { test: id.test, fresh: false }, { 'cf-connecting-ip': `3.3.3.${i % 2}` });
   assert.equal((await call(open, 'join', { test: id.test, fresh: false })).error, 'full');
   assert.equal((await call(open, 'join', { test: id.test, fresh: true })).status, 200);
 });
@@ -208,7 +208,7 @@ test('clips are private until the test opens, and deleting a test removes everyt
   assert.equal((await call(env, `clip/${clip}`)).status, 404);
   assert.equal((await call(env, 'result', id)).status, 404);
   assert.equal((await call(env, 'join', { test: own.test, fresh: true })).over, true);
-  for (const table of ['tool_lines', 'tool_clips', 'tool_seats', 'tool_sessions', 'tool_answers']) assert.equal(env.DB.raw.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get().n, 0);
+  for (const table of ['tool_lines', 'tool_clips', 'tool_sessions', 'tool_answers']) assert.equal(env.DB.raw.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get().n, 0);
 });
 
 test('the off switch, other websites, and lines with numbers, links or hidden characters', async () => {
@@ -216,7 +216,7 @@ test('the off switch, other websites, and lines with numbers, links or hidden ch
   assert.equal((await call(world({ TOOL_OFF: '1' }), 'words', q)).error, 'closed');
   const env = world();
   assert.equal((await call(env, 'words', q, { 'content-type': 'text/plain' })).status, 415);
-  for (const text of ['कॉल करो 98765 43210', 'देखो www.example.com', 'नमस्ते\u202eabc', 'नम\u200bस्ते जी']) assert.equal((await call(env, 'words', { ...q, text })).error, 'line text', text);
+  for (const text of ['कॉल करो 98765 43210', 'देखो www.example.com', 'देखो abc.shop', 'कोड 9,8,7,6,5,4', 'नमस्ते\u202eabc', 'नम\u200bस्ते जी']) assert.equal((await call(env, 'words', { ...q, text })).error, 'line text', text);
   assert.equal((await call(env, 'words', { ...q, text: 'क\u200dष आज 5 बजे' })).status, 200);
   assert.equal((await call(env, 'words', { ...q, want: ['kind'], risk: 'kind' })).error, 'bad feeling');
   assert.equal((await call(world({ SARVAM: fake({ judge: async () => ({ lean: 0.5, same: 1, bad: null }) }) }), 'words', q)).status, 422);
@@ -231,4 +231,36 @@ test('every opened test on the same lines is a try, and a first take survives a 
   const own = await call(shaky, 'create', { lang: 'hi-IN', voice: 'ritu_hi_conversation', people: 8, lines: LINES.slice(0, 1) });
   const c = await call(shaky, 'make', { test: own.test, key: own.key, n: 0, version: 'old' });
   assert.deepEqual([c.status, c.exact, c.heard], [200, false, 'कुछ और']);
+});
+
+test('one connection can not use up the listeners of the day, and old codes disappear', async () => {
+  const env = world(), id = await ready(env, { people: 20 }), join = (ip) => call(env, 'join', { test: id.test, fresh: false }, { 'cf-connecting-ip': ip });
+  for (let i = 0; i < 60; i++) assert.equal((await join('4.4.4.4')).status, 200);
+  assert.equal((await join('4.4.4.4')).error, 'your limit');
+  assert.equal((await join('5.5.5.5')).status, 200);
+  const rows = () => env.DB.raw.prepare("SELECT day FROM tool_spend WHERE day LIKE '% %'").all().map((r) => r.day.slice(0, 10));
+  assert.ok(rows().length > 2);
+  const tomorrow = Date.now() + 86_400_000;
+  await tool(new Request('https://x/tool/api/words', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ lang: 'hi-IN', text: 'खाना बन गया', want: 'kind', risk: 'angry' }) }), env, tomorrow);
+  assert.equal(new Set(rows()).size, 1);
+  assert.equal(env.DB.raw.prepare('SELECT COUNT(*) AS n FROM tool_salt').get().n, 1);
+});
+
+test('a clip that finishes after its test was deleted is not kept, and side by side tests are numbered in order', async () => {
+  let finish;
+  const env = world({ SARVAM: fake({ speak: () => new Promise((r) => { finish = () => r(btoa('a')); }) }) });
+  const own = await call(env, 'create', { lang: 'hi-IN', voice: 'ritu_hi_conversation', people: 8, lines: LINES.slice(0, 1) }), id = { test: own.test, key: own.key };
+  const late = call(env, 'make', { ...id, n: 0, version: 'old' });
+  while (!finish) await new Promise((r) => setTimeout(r, 1));
+  await call(env, 'remove', id);
+  const pending = finish; finish = null; pending();
+  while (!finish) await new Promise((r) => setTimeout(r, 1)); // the second take
+  finish();
+  assert.equal((await late).status, 404);
+  assert.equal(env.DB.raw.prepare('SELECT COUNT(*) AS n FROM tool_clips').get().n, 0);
+  const two = world(), first = await ready(two), made = [];
+  for (let i = 0; i < 2; i++) made.push(await call(two, 'create', { lang: 'hi-IN', voice: 'ritu_hi_conversation', people: 8, lines: LINES.slice(0, 1), parent: first }));
+  const tries = [];
+  for (const { test: t, key } of made) { for (const version of ['old', 'new']) await call(two, 'make', { test: t, key, n: 0, version }); await call(two, 'open', { test: t, key }); tries.push((await call(two, 'result', { test: t, key })).tries); }
+  assert.deepEqual(tries, [2, 3]);
 });

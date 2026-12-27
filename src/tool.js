@@ -17,7 +17,7 @@ export const LANGUAGES = {
   'ta-IN': { name: 'Tamil', voices: ['nila_ta_customer', 'arun_ta_customer'] },
   'te-IN': { name: 'Telugu', voices: ['kavitha_te_conversation', 'srinath_te_customer'] },
 };
-export const LIMITS = { lines: 6, chars: 120, people: [8, 12, 16, 20], takes: 2, perDay: 60, each: 12, listenersPerDay: 1500 };
+export const LIMITS = { lines: 6, chars: 120, people: [8, 12, 16, 20], takes: 2, perDay: 60, each: 12, listenersPerDay: 1500, listenersEach: 60 };
 const TABLES = [
   `CREATE TABLE IF NOT EXISTS tool_tests (id TEXT PRIMARY KEY, owner TEXT NOT NULL, root TEXT NOT NULL, tries INTEGER NOT NULL, lang TEXT NOT NULL, voice TEXT NOT NULL,
     people INTEGER NOT NULL, state TEXT NOT NULL CHECK (state IN ('making','open','done','stopped','removed')), created_at INTEGER NOT NULL)`,
@@ -32,7 +32,8 @@ const TABLES = [
   `CREATE TABLE IF NOT EXISTS tool_answers (session TEXT NOT NULL, pos INTEGER NOT NULL, n INTEGER NOT NULL, choice TEXT NOT NULL CHECK (choice IN ('want','risk','x')), at INTEGER NOT NULL, PRIMARY KEY (session, pos))`,
   // day is a date for everybody together, or a date plus a scrambled code for one connection. The code changes daily and no address is stored.
   'CREATE TABLE IF NOT EXISTS tool_spend (day TEXT PRIMARY KEY, paise INTEGER NOT NULL)',
-  'CREATE TABLE IF NOT EXISTS tool_salt (one INTEGER PRIMARY KEY CHECK (one = 1), salt TEXT NOT NULL)',
+  'CREATE TABLE IF NOT EXISTS tool_salt (day TEXT PRIMARY KEY, salt TEXT NOT NULL)',
+  'CREATE INDEX IF NOT EXISTS tool_tests_by_root ON tool_tests (root)',
 ];
 const made = new WeakSet();
 async function tables(DB) {
@@ -49,24 +50,24 @@ const hash = async (text) => [...new Uint8Array(await crypto.subtle.digest('SHA-
 const isId = (x, n) => typeof x === 'string' && x.length === n && /^[0-9a-f]+$/.test(x);
 const dice = (n) => crypto.getRandomValues(new Uint32Array(1))[0] % n;
 
+const today = (now) => new Date(now + 19_800_000).toISOString().slice(0, 10); // in India
+// Adds to a counter, or refuses if that would pass the limit.
+async function take(env, name, amount, most, why) {
+  await env.DB.prepare('INSERT OR IGNORE INTO tool_spend VALUES (?, 0)').bind(name).run();
+  need(await env.DB.prepare('UPDATE tool_spend SET paise = paise + ? WHERE day = ? AND paise + ? <= ? RETURNING paise').bind(amount, name, amount, most).first(), why, 429);
+}
 // Money is counted before the call, in paise, at list prices rounded up. When the day's limit is reached, nothing more is sent.
-async function pay(env, now, paise, who, trusted) {
-  const day = new Date(now + 19_800_000).toISOString().slice(0, 10), cap = Number(env.TOOL_RUPEES_A_DAY ?? LIMITS.perDay) * 100;
-  const take = async (name, most, why) => {
-    await env.DB.prepare('INSERT OR IGNORE INTO tool_spend VALUES (?, 0)').bind(name).run();
-    need(await env.DB.prepare('UPDATE tool_spend SET paise = paise + ? WHERE day = ? AND paise + ? <= ? RETURNING paise').bind(paise, name, paise, most).first(), why, 429);
-  };
-  // People with the study's private key have their own purse, so strangers can't stop a demo.
-  if (trusted) return take(`${day} key`, cap, 'limit');
+async function pay(env, now, paise, who) {
+  const day = today(now), cap = Number(env.TOOL_RUPEES_A_DAY ?? LIMITS.perDay) * 100;
   // One connection first, so somebody who is over their own limit can't use up everybody's.
-  await take(`${day} ${(await hash(`${who} ${day} ${await salt(env)}`)).slice(0, 24)}`, Math.min(cap, Number(env.TOOL_RUPEES_EACH ?? LIMITS.each) * 100), 'your limit');
-  await take(day, cap, 'limit');
+  await take(env, `${day} ${await code(env, day, who)}`, paise, Math.min(cap, Number(env.TOOL_RUPEES_EACH ?? LIMITS.each) * 100), 'your limit');
+  await take(env, day, paise, cap, 'limit');
 }
 // New listeners are counted for the day as well. Tool and study share one database with a daily limit, and every other row depends on a new listener.
-async function admit(env, now) {
-  const day = new Date(now + 19_800_000).toISOString().slice(0, 10);
-  await env.DB.prepare('INSERT OR IGNORE INTO tool_spend VALUES (?, 0)').bind(`${day} listeners`).run();
-  need(await env.DB.prepare('UPDATE tool_spend SET paise = paise + 1 WHERE day = ? AND paise < ? RETURNING paise').bind(`${day} listeners`, LIMITS.listenersPerDay).first(), 'full', 503);
+async function admit(env, now, who) {
+  const day = today(now);
+  await take(env, `${day} heard ${await code(env, day, who)}`, 1, LIMITS.listenersEach, 'your limit');
+  await take(env, `${day} listeners`, 1, LIMITS.listenersPerDay, 'full');
 }
 // One home often has many IPv6 addresses, so only the first half is used.
 export function network(address) {
@@ -74,18 +75,24 @@ export function network(address) {
   const [front, back = ''] = address.split('::'), a = front.split(':').filter(Boolean), b = back.split(':').filter(Boolean);
   return [...a, ...Array(Math.max(0, 8 - a.length - b.length)).fill('0'), ...b].slice(0, 4).join(':');
 }
-async function salt(env) {
-  await env.DB.prepare('INSERT OR IGNORE INTO tool_salt VALUES (1, ?)').bind(random(16)).run();
-  return (await env.DB.prepare('SELECT salt FROM tool_salt').first()).salt;
+// A scrambled code for one connection. Yesterday's codes and the salt behind them are deleted, so they can't be traced back.
+async function code(env, day, who) {
+  if (await env.DB.prepare('INSERT OR IGNORE INTO tool_salt VALUES (?, ?) RETURNING day').bind(day, random(16)).first()) {
+    await env.DB.prepare('DELETE FROM tool_salt WHERE day <> ?').bind(day).run();
+    await env.DB.prepare("DELETE FROM tool_spend WHERE day LIKE '% %' AND day NOT LIKE ?").bind(`${day} %`).run();
+  }
+  const { salt } = await env.DB.prepare('SELECT salt FROM tool_salt WHERE day = ?').bind(day).first();
+  return (await hash(`${who} ${salt}`)).slice(0, 24);
 }
-const PRICE = { judge: 1, write: 15, speak: (text) => Math.ceil(text.length * 0.2), hear: (text) => Math.ceil(text.length * 0.12) + 1 };
+// create costs Sarvam nothing by itself. Its price keeps anybody from filling the database with empty tests.
+const PRICE = { create: 20, judge: 1, write: 15, speak: (text) => Math.ceil(text.length * 0.2), hear: (text) => Math.ceil(text.length * 0.12) + 1 };
 
 function line(x) {
   need(x && typeof x === 'object', 'bad line');
   const text = typeof x.text === 'string' ? x.text.normalize('NFC').replace(/\s+/g, ' ').trim() : '';
   need(text.length >= 2 && text.length <= LIMITS.chars, 'line length');
   // No code, no hidden characters (Indian scripts need the two joiners), no web addresses and no phone or account numbers.
-  need(/\p{L}/u.test(text) && !/[<>{}[\]\\]|(?![\u200c\u200d])\p{C}|https?:|www\.|\.(com|in|org|net)\b|(\p{N}[\s-]*){6}/iu.test(text), 'line text');
+  need(/\p{L}/u.test(text) && !/[<>{}[\]\\]|(?![\u200c\u200d])\p{C}|https?:|[a-z0-9]\.[a-z]{2}|(\p{N}[^\p{L}]*){6}/iu.test(text), 'line text');
   need(typeof x.want === 'string' && typeof x.risk === 'string' && Object.hasOwn(FEELINGS, x.want) && Object.hasOwn(FEELINGS, x.risk) && x.want !== x.risk, 'bad feeling');
   return { text, want: x.want, risk: x.risk };
 }
@@ -143,13 +150,12 @@ async function create(ctx, body) {
   need(new Set(lines.map((l) => bare(l.text))).size === lines.length, 'line twice');
   let parent = null;
   if (body.parent) parent = await owned(ctx, body.parent);
+  await ctx.pay(PRICE.create);
   await Promise.all(lines.flatMap((l) => [l.text, l.next].map((text) => judge(ctx, { line: text, want: l.want, risk: l.risk }))));
   // Harmless lines can still add up to one bad call, so all of them are read together too.
   for (const all of [lines.map((l) => l.text), lines.map((l) => l.next)]) if (all.length > 1) await judge(ctx, { line: all.join(' '), want: lines[0].want, risk: lines[0].risk });
-  // Every opened test on these lines is a try, whichever result page it was started from.
-  const tries = parent ? (await env.DB.prepare("SELECT COUNT(*) AS n FROM tool_tests WHERE root = ? AND state <> 'making'").bind(parent.root).first()).n : 0;
   const id = random(8), key = random(16), ways = halves(lines.length), all = (1 << lines.length) - 1;
-  await env.DB.prepare("INSERT INTO tool_tests VALUES (?, ?, ?, ?, ?, ?, ?, 'making', ?)").bind(id, await hash(key), parent?.root ?? id, tries + 1, body.lang, body.voice, body.people, now).run();
+  await env.DB.prepare("INSERT INTO tool_tests VALUES (?, ?, ?, 1, ?, ?, ?, 'making', ?)").bind(id, await hash(key), parent?.root ?? id, body.lang, body.voice, body.people, now).run();
   for (const [n, l] of lines.entries()) await env.DB.prepare('INSERT INTO tool_lines VALUES (?, ?, ?, ?, ?, ?)').bind(id, n, l.text, l.next, l.want, l.risk).run();
   for (let seat = 0; seat < body.people; seat += 2) {
     const mask = ways[dice(ways.length)];
@@ -179,8 +185,10 @@ async function make(ctx, body) {
     } catch (e) { if (!kept) throw e; break; } // a finished first take is better than nothing
   }
   const { audio, heard, exact } = kept;
-  await env.DB.prepare('INSERT OR IGNORE INTO tool_clips VALUES (?, ?, ?, ?, ?, ?, ?)').bind(random(12), test.id, body.n, body.version, heard, exact ? 1 : 0, audio).run();
+  // Saved only if the test still exists, so a clip can't outlive a deleted test.
+  await env.DB.prepare("INSERT OR IGNORE INTO tool_clips SELECT ?, ?, ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM tool_tests WHERE id = ? AND state = 'making')").bind(random(12), test.id, body.n, body.version, heard, exact ? 1 : 0, audio, test.id).run();
   const saved = await find();
+  need(saved, 'not found', 404);
   return { ...saved, exact: saved.exact === 1 };
 }
 
@@ -188,7 +196,8 @@ async function open(ctx, body) {
   const test = await owned(ctx, body), { env } = ctx;
   const { n } = await env.DB.prepare('SELECT COUNT(*) AS n FROM tool_clips WHERE test = ?').bind(test.id).first();
   need(n === 2 * (await linesOf(env, test.id)).length, 'clips missing', 409);
-  await env.DB.prepare("UPDATE tool_tests SET state = 'open' WHERE id = ? AND state = 'making'").bind(test.id).run();
+  // Every opened test on these lines is a try, whichever result page it was started from.
+  await env.DB.prepare("UPDATE tool_tests SET state = 'open', tries = 1 + (SELECT COUNT(*) FROM tool_tests o WHERE o.root = tool_tests.root AND o.state <> 'making') WHERE id = ? AND state = 'making'").bind(test.id).run();
   return { open: true };
 }
 
@@ -215,7 +224,7 @@ async function join(ctx, body) {
     // People who don't count have their own limit, so they can't shut out the ones who do.
     const { n } = await env.DB.prepare(`SELECT COUNT(*) AS n FROM tool_sessions WHERE test = ? AND seat IS ${counts ? 'NOT ' : ''}NULL`).bind(test.id).first();
     need(n < test.people * 10, 'full', 503);
-    await admit(env, now);
+    await admit(env, now, ctx.who);
     // Empty seats first, in order, so pairs fill up. Then the seat with the fewest people who haven't finished.
     // Chosen and saved in one step, so people who join at the same moment get different seats.
     const id = random(16), ways = halves((await linesOf(env, test.id)).length);
@@ -284,12 +293,13 @@ async function clip(env, id, key) {
   return new Response(bytes(row.audio), { headers: { 'content-type': 'audio/mpeg', 'cache-control': 'private, max-age=600' } });
 }
 
-// Deletes the lines, clips and answers. An empty row stays, so an old link says the test is over.
+// Deletes the lines, clips and answers. Rows without any text stay, so an old link says the test is over.
 async function remove(ctx, body) {
-  const { id } = await owned(ctx, body), { DB } = ctx.env;
-  await DB.prepare("UPDATE tool_tests SET state = 'removed' WHERE id = ?").bind(id).run();
+  const { id, state } = await owned(ctx, body), { DB } = ctx.env;
+  // A test that was never opened isn't a try, so nothing of it stays.
+  await DB.prepare(state === 'making' ? 'DELETE FROM tool_tests WHERE id = ?' : "UPDATE tool_tests SET state = 'removed' WHERE id = ?").bind(id).run();
   await DB.prepare('DELETE FROM tool_answers WHERE session IN (SELECT id FROM tool_sessions WHERE test = ?)').bind(id).run();
-  for (const table of ['tool_clips', 'tool_lines', 'tool_seats', 'tool_sessions']) await DB.prepare(`DELETE FROM ${table} WHERE test = ?`).bind(id).run();
+  for (const table of ['tool_clips', 'tool_lines', 'tool_sessions']) await DB.prepare(`DELETE FROM ${table} WHERE test = ?`).bind(id).run();
   return { removed: true };
 }
 
@@ -297,7 +307,7 @@ const ROUTES = { words, reword, create, make, open, join, answer, result, stop, 
 const COSTLY = new Set(['words', 'reword', 'create', 'make']);
 const allowed = async (limiter, key) => !limiter || (await limiter.limit({ key })).success;
 
-export async function tool(request, env, trusted = false, now = Date.now()) {
+export async function tool(request, env, now = Date.now()) {
   const name = new URL(request.url).pathname.slice('/tool/api/'.length), who = network(request.headers.get('cf-connecting-ip') ?? 'unknown');
   try {
     need(env.TOOL_OFF !== '1', 'closed', 503); // the off switch, in the Cloudflare dashboard
@@ -316,7 +326,7 @@ export async function tool(request, env, trusted = false, now = Date.now()) {
     need(body !== null && typeof body === 'object' && !Array.isArray(body), 'not json');
     const ai = env.SARVAM ?? (env.SARVAM_API_KEY ? sarvam(env.SARVAM_API_KEY) : null);
     need(ai || !COSTLY.has(name), 'no key', 503);
-    return json(await ROUTES[name]({ env, now, ai, who, pay: (paise) => pay(env, now, paise, who, trusted) }, body));
+    return json(await ROUTES[name]({ env, now, ai, who, pay: (paise) => pay(env, now, paise, who) }, body));
   } catch (e) {
     if (e instanceof Stop) return json({ error: e.message }, e.status);
     console.error('tool', name.split('/')[0], e.message);

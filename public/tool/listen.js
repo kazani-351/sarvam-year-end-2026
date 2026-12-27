@@ -87,6 +87,7 @@ $('start').onclick = async () => {
 };
 document.addEventListener('visibilitychange', () => { if (document.hidden) hush(); });
 speak('en');
-(async function first() {
-  try { await join(); $('msg').textContent = ''; } catch (e) { $('msg').textContent = say(e); if (e.status !== 404 && e.message !== 'full') setTimeout(first, 3000); }
-}());
+// Tries again only when the connection or the server fails, and gives up after about 3 minutes.
+(async function first(wait) {
+  try { await join(); $('msg').textContent = ''; } catch (e) { $('msg').textContent = say(e); if ((e.message === 'offline' || e.message === 'server') && wait < 200_000) setTimeout(first, wait, wait * 2); }
+}(3000));
