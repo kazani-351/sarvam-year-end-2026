@@ -153,8 +153,8 @@ async function create(ctx, body) {
   if (body.parent) parent = await owned(ctx, body.parent);
   await ctx.pay(PRICE.create);
   await Promise.all(lines.flatMap((l) => [l.text, l.next].map((text) => judge(ctx, { line: text, want: l.want, risk: l.risk }))));
-  // Harmless lines can still add up to one bad call, so all of them are read together too.
-  for (const all of [lines.map((l) => l.text), lines.map((l) => l.next)]) if (all.length > 1) await judge(ctx, { line: all.join(' '), want: lines[0].want, risk: lines[0].risk });
+  // Harmless lines can still add up to one bad call, so they are read together too. Listeners hear a mix, so old and new are also read as one text.
+  for (const all of [lines.map((l) => l.text), lines.map((l) => l.next), lines.flatMap((l) => [l.text, l.next])]) if (all.length > 1) await judge(ctx, { line: all.join(' '), want: lines[0].want, risk: lines[0].risk });
   const id = random(8), key = random(16), ways = halves(lines.length), all = (1 << lines.length) - 1;
   await env.DB.prepare("INSERT INTO tool_tests VALUES (?, ?, ?, 1, ?, ?, ?, 'making', ?)").bind(id, await hash(key), parent?.root ?? id, body.lang, body.voice, body.people, now).run();
   for (const [n, l] of lines.entries()) await env.DB.prepare('INSERT INTO tool_lines VALUES (?, ?, ?, ?, ?, ?)').bind(id, n, l.text, l.next, l.want, l.risk).run();
@@ -297,10 +297,12 @@ async function clip(env, id, key) {
 // Deletes the lines, clips and answers. Rows without any text stay, so an old link says the test is over.
 async function remove(ctx, body) {
   const { id, state } = await owned(ctx, body), { DB } = ctx.env;
-  // A test that was never opened isn't a try, so nothing of it stays.
-  await DB.prepare(state === 'making' ? 'DELETE FROM tool_tests WHERE id = ?' : "UPDATE tool_tests SET state = 'removed' WHERE id = ?").bind(id).run();
+  // Closed first, so nothing new is saved. The test itself goes last: if something fails in between, the maker can press delete again.
+  await DB.prepare("UPDATE tool_tests SET state = 'stopped' WHERE id = ?").bind(id).run();
   await DB.prepare('DELETE FROM tool_answers WHERE session IN (SELECT id FROM tool_sessions WHERE test = ?)').bind(id).run();
   for (const table of ['tool_clips', 'tool_lines', 'tool_sessions']) await DB.prepare(`DELETE FROM ${table} WHERE test = ?`).bind(id).run();
+  // A test that was never opened isn't a try, so nothing of it stays.
+  await DB.prepare(state === 'making' ? 'DELETE FROM tool_tests WHERE id = ?' : "UPDATE tool_tests SET state = 'removed' WHERE id = ?").bind(id).run();
   return { removed: true };
 }
 

@@ -269,3 +269,17 @@ test('a clip that finishes after its test was deleted is not kept, and side by s
   for (const { test: t, key } of made) { for (const version of ['old', 'new']) await call(two, 'make', { test: t, key, n: 0, version }); await call(two, 'open', { test: t, key }); tries.push((await call(two, 'result', { test: t, key })).tries); }
   assert.deepEqual(tries, [2, 3]);
 });
+
+test('a delete that fails halfway can be repeated, and a mix of old and new lines is checked', async () => {
+  const env = world(), id = await ready(env), prepare = env.DB.prepare;
+  env.DB.prepare = (sql) => { if (sql.startsWith('DELETE FROM tool_clips')) throw Error('database'); return prepare(sql); };
+  assert.equal((await call(env, 'remove', id)).status, 500);
+  env.DB.prepare = prepare;
+  assert.equal((await call(env, 'join', { test: id.test, fresh: true })).over, true);
+  assert.equal((await call(env, 'remove', id)).status, 200);
+  assert.equal(env.DB.raw.prepare('SELECT COUNT(*) AS n FROM tool_clips').get().n, 0);
+  assert.equal(env.DB.raw.prepare('SELECT state FROM tool_tests').get().state, 'removed');
+  // Fine line by line and version by version, bad only when an old and a new line are heard together.
+  const mixed = world({ SARVAM: fake({ judge: async ({ line }) => ({ lean: 0.5, same: 1, bad: line.includes(LINES[0].old) && line.includes(LINES[1].new) ? 0.9 : 0 }) }) });
+  assert.equal((await call(mixed, 'create', { lang: 'hi-IN', voice: 'ritu_hi_conversation', people: 8, lines: LINES.slice(0, 2) })).status, 422);
+});
