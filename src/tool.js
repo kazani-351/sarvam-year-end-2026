@@ -75,11 +75,11 @@ export function network(address) {
   const [front, back = ''] = address.split('::'), a = front.split(':').filter(Boolean), b = back.split(':').filter(Boolean);
   return [...a, ...Array(Math.max(0, 8 - a.length - b.length)).fill('0'), ...b].slice(0, 4).join(':');
 }
-// A scrambled code for one connection. Yesterday's codes and the salt behind them are deleted, so they can't be traced back.
+// A scrambled code for one connection. Only older days are deleted, so a request that started before midnight can't reset today's limits. Yesterday's codes and the salt behind them are deleted, so they can't be traced back.
 async function code(env, day, who) {
   if (await env.DB.prepare('INSERT OR IGNORE INTO tool_salt VALUES (?, ?) RETURNING day').bind(day, random(16)).first()) {
-    await env.DB.prepare('DELETE FROM tool_salt WHERE day <> ?').bind(day).run();
-    await env.DB.prepare("DELETE FROM tool_spend WHERE day LIKE '% %' AND day NOT LIKE ?").bind(`${day} %`).run();
+    await env.DB.prepare('DELETE FROM tool_salt WHERE day < ?').bind(day).run();
+    await env.DB.prepare("DELETE FROM tool_spend WHERE day LIKE '% %' AND substr(day, 1, 10) < ?").bind(day).run();
   }
   const { salt } = await env.DB.prepare('SELECT salt FROM tool_salt WHERE day = ?').bind(day).first();
   return (await hash(`${who} ${salt}`)).slice(0, 24);
@@ -87,12 +87,13 @@ async function code(env, day, who) {
 // create costs Sarvam nothing by itself. Its price keeps anybody from filling the database with empty tests.
 const PRICE = { create: 20, judge: 1, write: 15, speak: (text) => Math.ceil(text.length * 0.2), hear: (text) => Math.ceil(text.length * 0.12) + 1 };
 
+const ODD = /[<>{}[\]\\]|(?![\u200c\u200d])\p{C}|https?:|[\p{L}\p{M}\p{N}-]\.\p{L}[\p{L}\p{M}]|\.\s*(com|in|org|net|shop|xyz|co|io|भारत)(?![\p{L}\p{M}])|(\p{N}[^\p{L}]*){6}/iu;
 function line(x) {
   need(x && typeof x === 'object', 'bad line');
   const text = typeof x.text === 'string' ? x.text.normalize('NFC').replace(/\s+/g, ' ').trim() : '';
   need(text.length >= 2 && text.length <= LIMITS.chars, 'line length');
   // No code, no hidden characters (Indian scripts need the two joiners), no web addresses and no phone or account numbers.
-  need(/\p{L}/u.test(text) && !/[<>{}[\]\\]|(?![\u200c\u200d])\p{C}|https?:|[a-z0-9]\.[a-z]{2}|(\p{N}[^\p{L}]*){6}/iu.test(text), 'line text');
+  need(/\p{L}/u.test(text) && !ODD.test(text.normalize('NFKC').replace(/[。｡]/g, '.')), 'line text');
   need(typeof x.want === 'string' && typeof x.risk === 'string' && Object.hasOwn(FEELINGS, x.want) && Object.hasOwn(FEELINGS, x.risk) && x.want !== x.risk, 'bad feeling');
   return { text, want: x.want, risk: x.risk };
 }

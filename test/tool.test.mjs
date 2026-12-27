@@ -216,8 +216,9 @@ test('the off switch, other websites, and lines with numbers, links or hidden ch
   assert.equal((await call(world({ TOOL_OFF: '1' }), 'words', q)).error, 'closed');
   const env = world();
   assert.equal((await call(env, 'words', q, { 'content-type': 'text/plain' })).status, 415);
-  for (const text of ['कॉल करो 98765 43210', 'देखो www.example.com', 'देखो abc.shop', 'कोड 9,8,7,6,5,4', 'नमस्ते\u202eabc', 'नम\u200bस्ते जी']) assert.equal((await call(env, 'words', { ...q, text })).error, 'line text', text);
+  for (const text of ['कॉल करो 98765 43210', 'देखो www.example.com', 'देखो abc.shop', 'देखो abc .com', 'देखो बैंक.com', 'देखो बैंक.भारत', 'देखो ａｂｃ．ｃｏｍ', 'देखो abc。com', 'कोड 9,8,7,6,5,4', 'नमस्ते\u202eabc', 'नम\u200bस्ते जी']) assert.equal((await call(env, 'words', { ...q, text })).error, 'line text', text);
   assert.equal((await call(env, 'words', { ...q, text: 'क\u200dष आज 5 बजे' })).status, 200);
+  for (const text of ['Please wait. Come in tomorrow.', 'डॉ. शर्मा आज नहीं आएँगे।', 'आपकी किस्त 2,500 रुपये है।', 'ठीक है... आराम से आओ।']) assert.equal((await call(env, 'words', { ...q, text })).status, 200, text);
   assert.equal((await call(env, 'words', { ...q, want: ['kind'], risk: 'kind' })).error, 'bad feeling');
   assert.equal((await call(world({ SARVAM: fake({ judge: async () => ({ lean: 0.5, same: 1, bad: null }) }) }), 'words', q)).status, 422);
 });
@@ -244,6 +245,10 @@ test('one connection can not use up the listeners of the day, and old codes disa
   await tool(new Request('https://x/tool/api/words', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ lang: 'hi-IN', text: 'खाना बन गया', want: 'kind', risk: 'angry' }) }), env, tomorrow);
   assert.equal(new Set(rows()).size, 1);
   assert.equal(env.DB.raw.prepare('SELECT COUNT(*) AS n FROM tool_salt').get().n, 1);
+  // A slow request from yesterday arrives now. Today's counters stay.
+  const before = env.DB.raw.prepare('SELECT * FROM tool_spend WHERE day >= ? ORDER BY day').all(rows()[0]);
+  await join('4.4.4.4');
+  assert.deepEqual(env.DB.raw.prepare('SELECT * FROM tool_spend WHERE day >= ? ORDER BY day').all(before[0].day), before);
 });
 
 test('a clip that finishes after its test was deleted is not kept, and side by side tests are numbered in order', async () => {
