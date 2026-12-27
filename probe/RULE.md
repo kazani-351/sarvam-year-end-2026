@@ -27,4 +27,22 @@ Each version keeps its first take with exactly the right words, at most 3 takes.
 
 ## Changes made before anyone listened
 
+- **Room for 105B to answer (Dec 27).** The first run got no usable suggestion, because 105B used all of its 500 tokens to think. We gave it 4,000 tokens, asked for low effort, left its temperature at the default, and said more clearly that the extra sentence is removed. We also raised the spending cap from Rs 4.20 to Rs 20. No clip existed yet.
 - **Pause before the line (Dec 27).** On two of the three lines, 105B wrote its extra sentence without a full stop or exclamation mark. The voice then ran straight into the line and left no pause to cut at, so all 3 takes failed. The words were right each time. The script now adds the missing mark, and those two clips were made again from the same suggestions. The other clips were kept.
+
+Prism also read each line without sound. That was not in the rule and decided nothing.
+
+## Result (Dec 27)
+
+| Line | Wanted | Before: heard as | After: heard as | Closer to the wanted feeling |
+|---|---|---|---|---|
+| उसने मुझे सब बता दिया! | happy | angry | **happy** | after |
+| देखो कौन आया है! | angry | happy | can't tell | no difference |
+| गाड़ी चल पड़ी! | scared | **scared** | can't tell | no difference |
+
+"After" was closer in 1 of 3 pairs. By the rule, **we don't build the fix step this way.** Each version got its feeling across once.
+
+- The one line that improved is also the one where Prism did not see a clash: it read the words as happy (64%). 105B had read them as angry.
+- **The test was not perfectly blind.** Every "after" clip starts with about 0.1 s of silence, and every "before" clip starts at once. We measured this only after the answers were in. The listener was not told.
+- The page showed the wanted feeling below the two clips, and offered only two feelings and "can't tell".
+- This was Bulbul v4 Flash, which has no emotion setting. It says nothing about voices that have one.

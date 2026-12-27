@@ -1,7 +1,7 @@
 // Makes the before and after clips for probe/RULE.md, and a page to judge them blind.
 // Usage: SARVAM_API_KEY=... node scripts/fix-probe.mjs
 // It never prints a suggestion or says which clip is which, because whoever runs it may also listen.
-import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, existsSync, renameSync } from 'node:fs';
 import { randomInt, randomBytes, createHash } from 'node:crypto';
 import { prepare } from './prepare.mjs';
 import { cutLead, plain } from './cut.mjs';
@@ -12,10 +12,11 @@ const { lines } = JSON.parse(readFileSync('probe/lines.json', 'utf8'));
 const dir = 'private/fix-probe';
 mkdirSync(dir, { recursive: true });
 
-// List prices on 2026-12-27, before tax. Money is counted before a call, so the cap holds.
+// An estimate at the list prices of 2026-12-27, before tax. Each call is counted before it is sent, but a repeat after a busy reply is not.
 // The total is kept in a file, so a second run after a crash still counts the first one.
 const purse = `${dir}/spent.txt`;
-let spent = existsSync(purse) ? Number(readFileSync(purse, 'utf8')) : 0;
+let spent = existsSync(purse) ? Number(readFileSync(purse, 'utf8') || NaN) : 0;
+if (!(spent >= 0)) throw Error(`${purse} is damaged, so the spending cap can't work`);
 const pay = (r) => { if (spent + r > MAX_RUPEES) throw Error(`Stopped at the spending cap: Rs ${spent.toFixed(2)} used`); spent += r; writeFileSync(purse, String(spent)); };
 async function call(path, body) {
   for (let i = 0; ; i++) {
@@ -71,46 +72,56 @@ Reply with JSON only, with these keys:
   throw Error(`${line.id}: 105B gave no usable suggestion in 3 tries`);
 }
 
-async function make(line, kind, tip) {
-  const id = randomBytes(5).toString('hex');
-  // Without a mark at the end of the lead, the voice runs on and leaves no pause to cut at.
-  if (tip && !/[।!?.]$/.test(tip.lead.trim())) tip = { ...tip, lead: `${tip.lead.trim()}!` };
-  for (let take = 1; take <= TAKES; take++) {
-    const file = `${dir}/${id}-take${take}.wav`, cut = `${dir}/${id}-take${take}-cut.wav`;
-    writeFileSync(file, await speak(tip ? `${tip.lead} ${line.text}` : line.text, line.speaker, tip ? { pace: tip.pace, pitch: tip.pitch, temperature: tip.temperature } : {}));
-    const ok = tip ? (await cutLead(file, tip.lead, line.text, cut, transcribe)).ok : plain(await transcribe(readFileSync(file))) === plain(line.text);
-    if (ok) { prepare(tip ? cut : file, `${dir}/${id}.m4a`); return { id, kind, take }; }
-  }
-  return { id, kind, failed: true };
-}
-
-// A second run keeps every suggestion, finished clip and position, and makes only the clips that failed.
+// Everything is saved as it happens. A second run keeps every suggestion, position, finished clip and used take.
 const keyFile = `${dir}/KEY.json`;
 let pairs;
-if (existsSync(keyFile)) {
-  pairs = JSON.parse(readFileSync(keyFile, 'utf8')).pairs;
-  if (pairs.every((p) => p.clips.every((c) => !c.failed))) throw Error('Every clip is already made. Nothing was changed.');
-  await Promise.all(pairs.flatMap((p) => p.clips.map(async (c, i) => { if (c.failed) p.clips[i] = await make(p, c.kind, c.kind === 'after' ? p.tip : undefined); })));
-} else {
-  pairs = await Promise.all(lines.map(async (line) => {
-    const [words, tip] = await Promise.all([lean(line), suggest(line)]);
-    const clips = await Promise.all([make(line, 'before'), make(line, 'after', tip)]);
-    if (randomInt(2)) clips.reverse();
-    return { ...line, prism: words, tip, clips };
-  }));
-  for (let i = pairs.length - 1; i > 0; i--) { const j = randomInt(i + 1); [pairs[i], pairs[j]] = [pairs[j], pairs[i]]; }
+if (existsSync(keyFile)) pairs = JSON.parse(readFileSync(keyFile, 'utf8')).pairs;
+else {
+  const shuffled = (list) => { const x = [...list]; for (let i = x.length - 1; i > 0; i--) { const j = randomInt(i + 1); [x[i], x[j]] = [x[j], x[i]]; } return x; };
+  pairs = shuffled(lines).map((line) => ({ ...line, clips: shuffled(['before', 'after']).map((kind) => ({ id: randomBytes(5).toString('hex'), kind, takes: 0, checked: 0 })) }));
 }
-writeFileSync(keyFile, JSON.stringify({ spent, pairs }, null, 1));
+const save = () => { writeFileSync(`${keyFile}.new`, JSON.stringify({ spent, pairs }, null, 1)); renameSync(`${keyFile}.new`, keyFile); };
+const done = (clip) => clip.take > 0;
+if (pairs.every((p) => p.clips.every(done))) throw Error('Every clip is already made. Nothing was changed.');
+save();
 
-const good = pairs.filter((p) => p.clips.every((c) => !c.failed));
+// clip.take is set only when a take has the right words. 3 takes is the limit over all runs.
+// A take that was made just before a crash is checked first, so a good take is never skipped.
+async function make(line, clip) {
+  const tip = clip.kind === 'after' ? line.tip : null;
+  // Without a mark at the end of the lead, the voice runs on and leaves no pause to cut at.
+  const lead = tip && (/[।!?.]$/.test(tip.lead.trim()) ? tip.lead.trim() : `${tip.lead.trim()}!`);
+  const wavFile = (take) => `${dir}/${clip.id}-take${take}.wav`;
+  while (!done(clip) && clip.checked < TAKES) {
+    if (clip.takes === clip.checked) {
+      writeFileSync(wavFile(clip.takes + 1), await speak(tip ? `${lead} ${line.text}` : line.text, line.speaker, tip ? { pace: tip.pace, pitch: tip.pitch, temperature: tip.temperature } : {}));
+      clip.takes++;
+      save();
+    }
+    const take = clip.checked + 1, file = wavFile(take), cut = file.replace('.wav', '-cut.wav');
+    const ok = tip ? (await cutLead(file, lead, line.text, cut, transcribe)).ok : plain(await transcribe(readFileSync(file))) === plain(line.text);
+    if (ok) { prepare(tip ? cut : file, `${dir}/${clip.id}.m4a`); clip.take = take; }
+    clip.checked = take;
+    save();
+  }
+}
+await Promise.all(pairs.map(async (p) => {
+  await Promise.all([
+    (async () => { p.prism ??= await lean(p); save(); })(),
+    (async () => { p.tip ??= await suggest(p); save(); await make(p, p.clips.find((c) => c.kind === 'after')); })(),
+    make(p, p.clips.find((c) => c.kind === 'before')),
+  ]);
+}));
+if (!pairs.every((p) => p.clips.every(done))) throw Error('A clip used up its 3 takes. The rule needs all 3 pairs, so there is no page to listen to.');
+
 const NAME = { happy: 'Happy', angry: 'Angry', scared: 'Scared' };
 const audio = (c) => `data:audio/mp4;base64,${readFileSync(`${dir}/${c.id}.m4a`).toString('base64')}`;
 const pick = (name, options) => options.map((o) => `<label><input type="radio" name="${name}" value="${o}"> ${o}</label>`).join('');
 writeFileSync(`${dir}/listen.html`, `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Which one sounds right?</title>
 <style>body{font:18px/1.5 system-ui;max-width:640px;margin:2rem auto;padding:0 1rem;color:#1b1b1b;background:#fff}section{border-top:1px solid #ccc;padding:1.2rem 0}h2{font-size:1.6rem;margin:0 0 .3rem}audio{display:block;width:100%;margin:.4rem 0}label{display:inline-block;padding:.5rem 1rem .5rem 0}fieldset{border:0;padding:0;margin:0 0 1rem}legend{font-weight:600}output{display:block;white-space:pre-wrap;font:16px ui-monospace,monospace;background:#f3f3f3;padding:1rem}</style>
 <h1>Which one sounds right?</h1><p>Use earphones. Play each clip as often as you like. Answer for each clip first, then compare the two.</p>
-<form>${good.map((p, i) => `<section><h2 lang="hi">${i + 1}. ${p.text}</h2>${p.clips.map((c, k) => `<fieldset><legend>Clip ${'AB'[k]}: what do you hear?</legend><audio controls preload="auto" src="${audio(c)}"></audio>${pick(`${i + 1}${'AB'[k]}`, [...new Set(['Happy', NAME[p.want], NAME[p.words]])].sort().concat("Can't tell"))}</fieldset>`).join('')}<fieldset><legend>Which clip sounds more ${p.want}?</legend>${pick(`${i + 1}closer`, ['A', 'B', 'No difference'])}</fieldset></section>`).join('')}</form>
+<form>${pairs.map((p, i) => `<section><h2 lang="hi">${i + 1}. ${p.text}</h2>${p.clips.map((c, k) => `<fieldset><legend>Clip ${'AB'[k]}: what do you hear?</legend><audio controls preload="auto" src="${audio(c)}"></audio>${pick(`${i + 1}${'AB'[k]}`, [NAME[p.want], NAME[p.words]].sort().concat("Can't tell"))}</fieldset>`).join('')}<fieldset><legend>Which clip sounds more ${p.want}?</legend>${pick(`${i + 1}closer`, ['A', 'B', 'No difference'])}</fieldset></section>`).join('')}</form>
 <h2>Paste this to Claude</h2><output></output>
-<script>const f=document.forms[0],o=document.querySelector('output');const show=()=>{const d=new FormData(f);o.textContent=Array.from({length:${good.length}},(_,i)=>{const g=k=>d.get((i+1)+k)||'?';return (i+1)+': A '+g('A')+', B '+g('B')+', closer '+g('closer')}).join('\\n')};f.onchange=show;show()</script>`);
-console.log(`${good.length} of ${pairs.length} pairs ready. About Rs ${spent.toFixed(2)} at list prices, before tax.`);
+<script>const f=document.forms[0],o=document.querySelector('output');const show=()=>{const d=new FormData(f);o.textContent=Array.from({length:${pairs.length}},(_,i)=>{const g=k=>d.get((i+1)+k)||'?';return (i+1)+': A '+g('A')+', B '+g('B')+', closer '+g('closer')}).join('\\n')};f.onchange=show;show()</script>`);
+console.log(`${pairs.length} pairs ready. About Rs ${spent.toFixed(2)} at list prices, before tax.`);
 console.log(`key sha256 ${createHash('sha256').update(readFileSync(`${dir}/KEY.json`)).digest('hex')}`);
