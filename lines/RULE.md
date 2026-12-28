@@ -183,6 +183,14 @@ Added on 2026-12-28, after 4 people had finished and before counting closed. Nob
 
 On the same day the results page got a label. Below 6 finished players, the words "not a finding" now stand on every bar, every table of answers and every clip that everyone missed, and not only at the top. No number changed, and point 6 is the only new exception to the rules for counting the game.
 
+### A public comment about the voices
+
+A dated note, written on 2026-12-28, before anyone opened the results. It changes no rule.
+
+At 2:59 PM that day, a player wrote in the hackathon's public channel that the AI voice sounded fairly neutral on several lines, especially where it was meant to convey anger or fear. The comment names no line. By then 4 counted listeners had finished, all on 2026-12-27, and one more was partway through on their own link. Anyone who finishes later may have read the comment, and it could change what they expect to hear.
+
+Who counts is still decided only by the rules above. If anyone finishes after the comment, the README and our submission will say how many, right next to the result. They will also say that without those people only 4 had finished, which is too few for a finding.
+
 ## What 6 listeners can't rule out
 
 Added on 2026-12-28, after 4 people had finished and before anyone opened the results. This section changes no rule. We ran the real counting code on made-up games with 6 listeners, 3,000 games for each kind of listener group. That simulation is not in this repo.
