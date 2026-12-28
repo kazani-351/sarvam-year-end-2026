@@ -28,6 +28,8 @@ function blocks(d) {
     p(`${d.finished} finished. Scores stay hidden until the test closes${d.closes_at ? `, on ${new Date(d.closes_at).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Kolkata' })} India time` : ''}, so they can't change how anyone plays.`);
     return out;
   }
+  // Below 6 players every number for a voice says so itself, because a screenshot can leave out the top of the page.
+  const note = d.level === 'counts' ? ` Not a finding: ${people(d.finished)} finished, and we needed 6.` : '', mark = note && ' (not a finding)';
   const H = d.headline, agreed = d.lean_from === 'people' ? 'readers agreed on the emotion' : "a language model's readings agreed on the emotion";
   // Each voice gets its own answer, by the rule "Each voice is judged on its own" in lines/RULE.md.
   const answer = (v) => {
@@ -39,10 +41,10 @@ function blocks(d) {
   };
   // The fallback headline must not say that a voice beat its words, so it shows the counts alone.
   const beat = () => {
-    for (const v of H.against.voices) out.push({ bar: v.total ? v.voice_won / v.total : 0, label: name(v.voice), text: v.total ? `Listeners followed the voice ${v.voice_won} of ${v.total} times. They followed the words ${times(v.words_won)} and couldn't tell ${times(v.cant_tell)}.${H.kind === 'against' ? answer(v.voice) : ''}` : 'No answers.' });
+    for (const v of H.against.voices) out.push({ bar: v.total ? v.voice_won / v.total : 0, label: name(v.voice), text: v.total ? `Listeners followed the voice ${v.voice_won} of ${v.total} times. They followed the words ${times(v.words_won)} and couldn't tell ${times(v.cant_tell)}.${H.kind === 'against' ? answer(v.voice) : ''}${note}` : 'No answers.' });
   };
   const shifted = () => {
-    for (const v of H.shift.voices) out.push({ bar: Math.max(0, v.moved ?? 0), label: name(v.voice), text: `Answers moved ${moved(v.moved)} with the voice.` });
+    for (const v of H.shift.voices) out.push({ bar: Math.max(0, v.moved ?? 0), label: name(v.voice), text: `Answers moved ${moved(v.moved)} with the voice.${note}` });
   };
 
   h('Can an AI voice beat its own words?');
@@ -90,7 +92,7 @@ function blocks(d) {
 
   h('How often each voice was understood');
   p('"Can\'t tell" counts as not understood. Guessing between the two emotions gets about half right.');
-  table(['Answers', ...names], [
+  table([`Answers${mark}`, ...names], [
     ['All lines', ...d.voices.map(of)],
     ...[['with', 'The words pointed the same way as the voice'], ['even', 'The words pointed neither way'], ['against', 'The words pointed the other way']].map(([k, label]) => [label, ...d.voices.map((v) => of(v.wording[k]))])]);
   if (d.level === 'counts') p("Fewer than 6 people finished, so these are counts only. We don't compare anything.");
@@ -99,18 +101,18 @@ function blocks(d) {
   p('If the answers change when the voice changes, the voice did it. If people give the same answer both times, the words did.');
   p('Guessing alone also makes a few lines look right, and about as many look wrong. So "The voice came through" only means something if it is well above "The voice pointed the wrong way".');
   if (d.lines.filter((l) => l.verdict === 'few').length * 2 > d.lines.length) p('Most lines have too few answers to judge one by one.');
-  table(['Lines', ...names], ['voice', 'words', 'reversed', 'unclear', 'few'].map((k) => [VERDICTS[k], ...d.voices.map((v) => String(d.lines.filter((l) => l.voice === v.voice && l.verdict === k).length))]));
+  table([`Lines${mark}`, ...names], ['voice', 'words', 'reversed', 'unclear', 'few'].map((k) => [VERDICTS[k], ...d.voices.map((v) => String(d.lines.filter((l) => l.voice === v.voice && l.verdict === k).length))]));
 
   h('Clips everyone missed');
   if (d.missed.length) {
     p('At least 3 people heard each of these, and nobody got it. With 3 answers, guessing alone would miss about 1 clip in 8 completely.');
-    for (const m of d.missed) out.push({ clip: m.file, words: m.words, text: `Meant to sound ${m.emotion}. ${name(m.voice)}. Understood ${of(m)} times.` });
+    for (const m of d.missed) out.push({ clip: m.file, words: m.words, text: `Meant to sound ${m.emotion}. ${name(m.voice)}. Understood ${of(m)} times.${note}` });
   } else p('None. A clip needs at least 3 answers to be listed here.');
 
   h('Happy, angry and scared');
   if (d.level !== 'emotions') {
     p('Too few people to compare emotions, so these are counts and not a ranking.');
-    table(['Emotion', ...names], d.voices[0].emotions.map((e, i) => [e.emotion, ...d.voices.map((v) => of(v.emotions[i]))]));
+    table([`Emotion${mark}`, ...names], d.voices[0].emotions.map((e, i) => [e.emotion, ...d.voices.map((v) => of(v.emotions[i]))]));
   } else {
     table(['Emotion', ...names], d.voices[0].emotions.map((e, i) => [e.emotion, ...d.voices.map((v) => {
       const r = v.emotions[i].range;
@@ -129,14 +131,14 @@ function blocks(d) {
     table(['Voice', 'Emotion', 'Clips', 'Takes', 'Why a take failed'], f.takes.map((t) => [name(t.voice), t.emotion, String(t.clips), String(t.takes), Object.entries(t.faults).map(([k, n]) => `${FAULTS[k] ?? k}: ${n}`).join(', ') || 'none failed']));
     p(f.dropped.length ? `Dropped for both voices, because a clip failed 3 times: ${f.dropped.join(' ')}` : 'No line was dropped.');
     if (F) {
-      p(`Using only the ${lines(F.lines)} where every clip was a first take, the main number is: ${(F.kind === 'against' ? F.against.voices.map((v) => `${name(v.voice)} ${v.voice_won} of ${v.total}`) : F.shift.voices.map((v) => `${name(v.voice)} ${moved(v.moved)}`)).join(', ')}.`);
+      p(`Using only the ${lines(F.lines)} where every clip was a first take, the main number is: ${(F.kind === 'against' ? F.against.voices.map((v) => `${name(v.voice)} ${v.voice_won} of ${v.total}`) : F.shift.voices.map((v) => `${name(v.voice)} ${moved(v.moved)}`)).join(', ')}.${note}`);
     }
     if (f.near) p(f.near.length ? `In these pairs the two emotions are nearly identical in pitch and length: ${f.near.map((n) => `${n.words} (${name(n.voice)})`).join(', ')}. They stay in the count.` : 'No pair of clips was nearly identical in pitch and length.');
   }
 
   h('Every line');
   const people_read = d.lean_from === 'people';
-  table(['Line', ...(people_read ? ['Readers, no sound'] : []), 'Voice', 'When the voice was happy', 'When the voice was angry or scared'], d.lines.map((l) => {
+  table([`Line${mark}`, ...(people_read ? ['Readers, no sound'] : []), 'Voice', 'When the voice was happy', 'When the voice was angry or scared'], d.lines.map((l) => {
     const said = (s) => (s.total ?? s.a + s.b + s.x ? `${s.a} ${l.emotions[0]}, ${s.b} ${l.emotions[1]}, ${s.x} ` : null);
     const heard = (s) => (said(s) ? `${said(s)}can't tell` : 'no answers'), read = d.readings?.[l.line];
     return [l.words, ...(people_read ? [read ? `${said(read)}either` : 'no answers'] : []), name(l.voice), heard(l.a), heard(l.b)];

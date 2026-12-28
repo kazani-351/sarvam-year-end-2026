@@ -1,5 +1,7 @@
 # How the retest works
 
+> **Playing the game, or doing a reading or listening test? Please stop here and come back after you finish.** This page gives away what we are testing. If you have already read it, please tell us.
+
 This is the design behind **Test your own line**, at [/tool/](https://matlab-kya-tha.kazani.workers.dev/tool/). The code is in [src/retest.js](src/retest.js) and [src/tool.js](src/tool.js).
 
 You change how a line is spoken, and you want to know whether people now hear the feeling you meant. "2 of 6 friends got it, now 5 of 6" can't tell you that, for three reasons.

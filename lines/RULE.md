@@ -1,5 +1,7 @@
 # Rules for the control test
 
+> **Playing the game, or doing a reading or listening test? Please stop here and come back after you finish.** This page gives away what we are testing. If you have already read it, please tell us.
+
 Written on 2026-12-25, before any control clip was made or heard.
 
 **What it is.** 6 lines, each spoken twice with exactly the same words and a different emotion. One listener. A line counts only if both of its clips are right. "Can't tell" is wrong.
@@ -167,3 +169,23 @@ Counting closes at 6 PM IST on Dec 29. After that, anyone who can open the game 
 ## The last screen says more
 
 Added on 2026-12-27, after one listener had finished. That listener's recording showed that the game ended with a score and nothing else. The last screen now says why we ask and when the results open. It appears only after the 24th answer, so it can't change any answer.
+
+## How listeners were found, and who is left out
+
+Added on 2026-12-28, after 4 people had finished and before counting closed. Nobody had opened the results. We do know one listener's total score, because they told us, and we have a screen recording of another listener's game.
+
+1. Listeners are friends of the builder and other builders from the hackathon's Discord. In return, we offered to try the builders' projects or to send notes on them. The offer did not depend on their answers.
+2. Listeners knew that they were helping a test. Friends were told that the voices are AI. The builders came from Sarvam's own Discord, so they could guess it. All of them may have listened more carefully than other people would.
+3. The rule for spoilers stays: anyone who says they read more of this repo than the warning before playing is left out, whatever they answered. The site can't do this by itself, so we do it by hand, by the code of their link. The README will say how many were left out this way.
+4. On 2026-12-28 another builder posted publicly how "Test your own line" works. The post does not mention the 24 lines, so reading it does not leave anyone out of the game.
+5. Our test in "Test your own line" only works with people who don't know how it is set up. If a counted person tells us they knew, we can't tell which answers are theirs. Then we publish the counts of that test and no verdict.
+6. On 2026-12-28 one personal link was posted in public by mistake. A run on that link counts only if one person confirms that they were the first to use it, played alone and had not read more of this repo than the warning. Otherwise it is left out. This is an exception to point 2 of "Personal links", for this one link, and we apply it by hand.
+
+On the same day the results page got a label. Below 6 finished players, the words "not a finding" now stand on every bar, every table of answers and every clip that everyone missed, and not only at the top. No number changed, and point 6 is the only new exception to the rules for counting the game.
+
+## What 6 listeners can't rule out
+
+Added on 2026-12-28, after 4 people had finished and before anyone opened the results. This section changes no rule. We ran the real counting code on made-up games with 6 listeners, 3,000 games for each kind of listener group. That simulation is not in this repo.
+
+1. **A result can still be luck.** When neither voice carried any emotion, the page still said that a voice got some emotion across in 1 to 7 of 100 games for most groups, and in about 13 of 100 when single clips sounded very odd by chance. When the voice and the words were equally strong, it said that a voice beat its words in 2 to 7 of 100 games for most groups. That rose to about 18 of 100 when most listeners followed the voice or couldn't tell, and a few always followed the words. We only know this for the groups we tried. Others could give more.
+2. **A range with no width is not certainty.** If all 6 listeners get the same score, the page shows a range such as "between 100 and 100". That only means that these 6 scored the same. Even if they had been picked at random, which they were not, as many as 46 of 100 people could score differently, and 6 equal scores would still come up 1 time in 40.

@@ -1,5 +1,7 @@
 # Hands-on feedback for Sarvam
 
+> **Playing the game, or doing a reading or listening test? Please stop here and come back after you finish.** This page gives away what we are testing. If you have already read it, please tell us.
+
 From building "Matlab Kya Tha?", a blind Hindi listening test, and "Test your own line", between Dec 25 and 27, 2026. Our listener results are not in here. They open on Dec 29 at 6 PM.
 
 ## Sarvam's latest TTS model

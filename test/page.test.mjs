@@ -79,3 +79,17 @@ test('people who stopped early are named, and no range goes past 100 points', as
   const few = await page(4, (c) => c.meaning, undefined, 3);
   assert.ok(few.includes('3 people who stopped early.') && !few.includes('likely ranges'));
 });
+
+test('below 6 players every number for a voice says that it is not a finding', async () => {
+  // Bars, the head of each table of answers, and the first-take sentence. The table that starts with "Voice" shows how clips were made, not answers.
+  const numbers = (text) => text.split('\n').filter((l, i, all) => /^- \*\*/.test(l) || (all[i + 1]?.startsWith('| ---') && !l.startsWith('| Voice')) || l.startsWith('Using only the'));
+  for (const n of [1, 4, 5]) {
+    const list = numbers(await page(n, (c) => c.meaning, undefined, 1));
+    assert.ok(list.length >= 8);
+    for (const l of list) assert.match(l, /not a finding/i);
+  }
+  // Many people who stopped early are enough for a clip that everyone missed.
+  const missed = (await page(5, (c) => (c.meaning === 'a' ? 'b' : 'a'), undefined, 8)).split('\n').filter((l) => /Understood 0 of \d+ times/.test(l));
+  assert.ok(missed.length > 0 && missed.every((l) => /not a finding/i.test(l)));
+  assert.doesNotMatch(await page(6, (c) => c.meaning), /not a finding: |\(not a finding\)/i);
+});

@@ -1,5 +1,7 @@
 # Does the fix step do anything? Rules for a first check
 
+> **Playing the game, or doing a reading or listening test? Please stop here and come back after you finish.** This page gives away what we are testing. If you have already read it, please tell us.
+
 Written on 2026-12-27, before any of these clips was made.
 
 **Question.** When the words of a line pull away from the feeling you want, can Sarvam 105B suggest a change that makes Bulbul v4 Flash sound more like that feeling?
