@@ -166,6 +166,19 @@ Added on 2026-12-26, before any personal listener link was sent and before anyon
 
 Counting closes at 6 PM IST on Dec 29. After that, anyone who can open the game can still play it. Those runs are kept apart and never count, with or without a personal link. A run that was started before closing stops at closing: its earlier answers stay in the results, and nothing is added.
 
+## The scores of the unreleased voice are held back
+
+Added on 2026-12-29, at about 3 PM, before counting closed and before anyone opened the results. Five people had finished, which is too few for a finding. It changes no counting rule and nothing about who counts.
+
+Sarvam asked its beta testers to keep the unreleased model to themselves for now. Scores of that voice are about the model too, so until Sarvam says yes we do not publish:
+
+1. its scores and take counts, and any comparison with Bulbul v4 Flash
+2. the answer key, because it has the exact text we sent to that voice. Its fingerprint in `final-key.sha256` stays public, so anyone can check a later key against it.
+
+We don't know how either voice scored in the game. What we do know about two listeners is written below, under "How listeners were found", and it is not split by voice. We do know how the unreleased voice did in an earlier small check with one listener, the builder. Those numbers are held back too. Sarvam gets all the numbers with our submission. The README gets the number of listeners and the counts for Flash. The earlier numbers leave the current version on the evening of Dec 29. Old versions in the project's history still have them.
+
+This is an exception to every place in this file that says we publish the results, the takes or the key.
+
 ## The last screen says more
 
 Added on 2026-12-27, after one listener had finished. That listener's recording showed that the game ended with a score and nothing else. The last screen now says why we ask and when the results open. It appears only after the 24th answer, so it can't change any answer.
