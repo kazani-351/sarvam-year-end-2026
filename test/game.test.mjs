@@ -149,6 +149,19 @@ test('a clip is called missed only with 3 answers and none right', () => {
   assert.deepEqual([w.against, w.with], [{ right: 0, total: 3 }, { right: 0, total: 0 }]);
 });
 
+test('LATE_PLAY=0 refuses new runs after closing, and nothing before', async () => {
+  const end = Date.parse('2030-01-02'), env = game({ CLOSES_AT: '2030-01-01T00:00:00Z', LATE_PLAY: '0' });
+  assert.equal((await call(env, 'session', {}, Date.parse('2029-12-31'))).late, undefined);
+  assert.equal((await call(env, 'session', {}, end)).error, 'closed');
+});
+
+test('HOLD_RESULTS=1 shows how many finished after closing, and no score', async () => {
+  const end = Date.parse('2030-01-01'), env = game({ CLOSES_AT: '2030-01-01T00:00:00Z', HOLD_RESULTS: '1' }, { players: 5 });
+  const r = await call(env, 'results', undefined, end);
+  assert.deepEqual([r.held, r.finished], [true, 5]);
+  assert.doesNotMatch(r.text, /voices|headline|lines|missed|facts|right|latest|flash/);
+});
+
 test('ranges use the t limit', () => {
   const r = range([0.1, 0.2, 0.3, 0.4, 0.5, 0.6]); // t for 5 = 2.571, so 0.35 +- 0.1964
   assert.ok(Math.abs(r.low - 0.1536) < 0.002 && Math.abs(r.high - 0.5464) < 0.002);
@@ -446,4 +459,24 @@ test('the score appears only after the last answer, and only when answers are sh
   assert.equal((await call(env, 'score', { session: s })).text, '{"right":23,"total":24,"share":false}');
   assert.equal((await call({ ...env, OPEN: '1' }, 'score', { session: s })).share, true);
   assert.equal((await call({ ...env, REVEAL: '0' }, 'score', { session: s })).text, '{}');
+});
+
+test('many people asking for the results cannot use up the database, and scores still stay hidden before closing', async () => {
+  const count = async (env, times) => {
+    const DB = env.DB;
+    let reads = 0;
+    env.DB = { prepare: (sql) => { reads++; return DB.prepare(sql); } };
+    const texts = [];
+    for (let i = 0; i < times; i++) texts.push(await (await site.fetch(new Request('https://x/api/results'), env)).text());
+    return { reads, texts };
+  };
+  const one = await count(game({ OPEN: '1', GATE: 'g', CLOSES_AT: '2026-01-01T00:00:00Z' }, { players: 6 }), 1);
+  const many = await count(game({ OPEN: '1', GATE: 'g', CLOSES_AT: '2026-01-01T00:00:00Z' }, { players: 6 }), 50);
+  assert.equal(many.reads, one.reads);
+  assert.equal(new Set(many.texts).size, 1);
+  assert.equal(JSON.parse(many.texts[0]).closed, true);
+  const early = await count(game({ OPEN: '1', GATE: 'g', CLOSES_AT: '2099-01-01T00:00:00Z' }, { players: 6 }), 2);
+  assert.ok(early.texts.every((x) => JSON.parse(x).closed === false && !x.includes('headline')));
+  const slowed = await site.fetch(new Request('https://x/api/results'), { ...game({ OPEN: '1', GATE: 'g', CLOSES_AT: '2099-01-01T00:00:00Z' }), ALL_CALLS: { limit: async () => ({ success: false }) } });
+  assert.equal(slowed.status, 429);
 });

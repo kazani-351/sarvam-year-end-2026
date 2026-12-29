@@ -43,6 +43,7 @@ async function tables(DB) {
 }
 
 const json = (data, status = 200) => Response.json(data, { status, headers: { 'cache-control': 'no-store' } });
+const BLOCK = 0.6; // how sure Prism must be that a line is hateful, a threat or a scam
 class Stop extends Error { constructor(status, message) { super(message); this.status = status; } }
 const need = (ok, message, status = 400) => { if (!ok) throw new Stop(status, message); };
 const random = (n) => [...crypto.getRandomValues(new Uint8Array(n))].map((b) => b.toString(16).padStart(2, '0')).join('');
@@ -88,12 +89,16 @@ async function code(env, day, who) {
 const PRICE = { create: 20, judge: 1, write: 15, speak: (text) => Math.ceil(text.length * 0.2), hear: (text) => Math.ceil(text.length * 0.12) + 1 };
 
 const ODD = /[<>{}[\]\\]|(?![\u200c\u200d])\p{C}|https?:|[\p{L}\p{M}\p{N}-]\.\p{L}[\p{L}\p{M}]|\.\s*(com|in|org|net|shop|xyz|co|io|भारत)(?![\p{L}\p{M}])|(\p{N}[^\p{L}]*){6}/iu;
-function line(x) {
-  need(x && typeof x === 'object', 'bad line');
-  const text = typeof x.text === 'string' ? x.text.normalize('NFC').replace(/\s+/g, ' ').trim() : '';
+function plainText(x) {
+  const text = typeof x === 'string' ? x.normalize('NFC').replace(/\s+/g, ' ').trim() : '';
   need(text.length >= 2 && text.length <= LIMITS.chars, 'line length');
   // No code, no hidden characters (Indian scripts need the two joiners), no web addresses and no phone or account numbers.
   need(/\p{L}/u.test(text) && !ODD.test(text.normalize('NFKC').replace(/[。｡]/g, '.')), 'line text');
+  return text;
+}
+function line(x) {
+  need(x && typeof x === 'object', 'bad line');
+  const text = plainText(x.text);
   need(typeof x.want === 'string' && typeof x.risk === 'string' && Object.hasOwn(FEELINGS, x.want) && Object.hasOwn(FEELINGS, x.risk) && x.want !== x.risk, 'bad feeling');
   return { text, want: x.want, risk: x.risk };
 }
@@ -101,7 +106,7 @@ const language = (code) => { need(typeof code === 'string' && Object.hasOwn(LANG
 async function judge(ctx, q) {
   await ctx.pay(PRICE.judge);
   const j = await ctx.ai.judge(q);
-  need(typeof j.bad === 'number' && j.bad < 0.6, 'not allowed', 422);
+  need(typeof j.bad === 'number' && j.bad < BLOCK, 'not allowed', 422);
   return j;
 }
 
@@ -113,6 +118,15 @@ async function words(ctx, body) {
   language(body.lang);
   const l = line(body);
   return { lean: (await judge(ctx, { line: l.text, ...l })).lean };
+}
+
+// For the box at the top of the page: one line, and no feeling to choose.
+async function read(ctx, body) {
+  const text = plainText(body.text);
+  await ctx.pay(PRICE.judge);
+  const { bad, ...reads } = await ctx.ai.read(text);
+  need(bad < BLOCK, 'not allowed', 422);
+  return reads;
 }
 
 async function reword(ctx, body) {
@@ -306,8 +320,8 @@ async function remove(ctx, body) {
   return { removed: true };
 }
 
-const ROUTES = { words, reword, create, make, open, join, answer, result, stop, remove };
-const COSTLY = new Set(['words', 'reword', 'create', 'make']);
+const ROUTES = { read, words, reword, create, make, open, join, answer, result, stop, remove };
+const COSTLY = new Set(['read', 'words', 'reword', 'create', 'make']);
 const allowed = async (limiter, key) => !limiter || (await limiter.limit({ key })).success;
 
 export async function tool(request, env, now = Date.now()) {

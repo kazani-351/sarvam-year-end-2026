@@ -29,7 +29,7 @@ globalThis.fetch = async (url, init) => {
     const body = JSON.parse(init.body);
     if (process.env.FAKE_LOG) appendFileSync(process.env.FAKE_LOG, `${JSON.stringify(body)}\n`);
     if (fake.die && made.length >= Number(fake.die)) process.exit(9);
-    const said = body.text.replace(/<\w+>/g, ''), line = lines.find((l) => said.endsWith(l.text));
+    const said = body.text, line = lines.find((l) => said.endsWith(l.text));
     const k = made.push({ line, lead: said.slice(0, -line.text.length).trim() }) - 1;
     return Response.json({ audios: [wav([...tone(300 + 4 * k, 0.8), ...Array(RATE * 0.3).fill(0), ...tone(2500 + 4 * k, 0.8)]).toString('base64')] });
   }

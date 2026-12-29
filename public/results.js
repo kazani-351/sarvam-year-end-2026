@@ -11,11 +11,13 @@ const signed = (x) => Math.round(Math.max(-1, Math.min(1, x)) * 100); // a range
 const points = (x) => Math.abs(signed(x));
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 
-const DISCLOSURE = "Both voices spoke the same lines after the same lead sentence, but only Sarvam's latest TTS model was also given an emotion tag, because Bulbul v4 Flash has no documented emotion tags. Flash used its default expressiveness setting (0.6), which the latest model ignores. A gap between them shows what each voice does with the controls it offers, not which voice is better at emotion by itself.";
+const DISCLOSURE = "Both voices spoke the same lines after the same lead sentence. Apart from that, each was used with the controls it offers, and those are not the same. A gap between them shows what each voice does with its own controls, not which voice is better at emotion by itself.";
 const FAULTS = { words: 'wrong words', 'no pause': 'no pause to cut at', lead: 'words on the wrong side of the cut' };
 const lines = (n) => `${n} ${n === 1 ? 'line' : 'lines'}`;
 const times = (n) => `${n} ${n === 1 ? 'time' : 'times'}`;
 const moved = (x) => (x === null ? 'no answers' : `${Math.round(x * 100)} points`);
+
+const took = (d) => `${people(d.players)} played and ${d.finished} finished every clip.${d.left_out ? ` ${people(d.left_out)} also played but got one of two easy Hindi questions wrong, so those answers are not counted.` : ''}${d.repeats ? ` ${d.repeats} ${d.repeats === 1 ? 'run was' : 'runs were'} left out because ${d.repeats === 1 ? 'its' : 'their'} personal link had already been used.` : ''} Each player read a Hindi line, heard it, and said how the speaker felt.`;
 
 // The page is a list of blocks, so the screen and the Markdown copy always say the same thing.
 function blocks(d) {
@@ -23,6 +25,12 @@ function blocks(d) {
   const h = (text) => out.push({ h: text }), p = (text) => out.push({ p: text });
   const table = (head, rows) => out.push({ head, rows });
   const names = d.voices?.map((v) => name(v.voice));
+  if (d.held) {
+    h('Counting is closed');
+    p(took(d));
+    p('One of the two voices is not released yet, so the scores are held back until Sarvam says they may be public.');
+    return out;
+  }
   if (!d.closed) {
     h(`${people(d.players)} played so far`);
     p(`${d.finished} finished. Scores stay hidden until the test closes${d.closes_at ? `, on ${new Date(d.closes_at).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Kolkata' })} India time` : ''}, so they can't change how anyone plays.`);
@@ -76,7 +84,7 @@ function blocks(d) {
   if (d.voices.length === 2) p(DISCLOSURE);
 
   h('Who took part');
-  p(`${people(d.players)} played and ${d.finished} finished every clip.${d.left_out ? ` ${people(d.left_out)} also played but got one of two easy Hindi questions wrong, so those answers are not counted.` : ''}${d.repeats ? ` ${d.repeats} ${d.repeats === 1 ? 'run was' : 'runs were'} left out because ${d.repeats === 1 ? 'its' : 'their'} personal link had already been used.` : ''} Each player read a Hindi line, heard it, and said how the speaker felt.`);
+  p(took(d));
   p(d.lean_from === 'people' ? `${people(d.readers)} who did not hear any clip read the lines with no sound. The words of a line point to an emotion if at least 80% of them picked it.`
     : `We needed 8 people to read the lines with no sound, and ${d.readers || 'nobody'} finished. So a language model's 10 readings of each line decide which emotion the words point to.`);
 
@@ -106,7 +114,7 @@ function blocks(d) {
   h('Clips everyone missed');
   if (d.missed.length) {
     p('At least 3 people heard each of these, and nobody got it. With 3 answers, guessing alone would miss about 1 clip in 8 completely.');
-    for (const m of d.missed) out.push({ clip: m.file, words: m.words, text: `Meant to sound ${m.emotion}. ${name(m.voice)}. Understood ${of(m)} times.${note}` });
+    for (const m of d.missed) out.push({ clip: m.file, words: m.words, noClip: m.voice === 'latest', text: `Meant to sound ${m.emotion}. ${name(m.voice)}. Understood ${of(m)} times.${note}` });
   } else p('None. A clip needs at least 3 answers to be listed here.');
 
   h('Happy, angry and scared');
@@ -159,7 +167,7 @@ function blocks(d) {
   h("What this can't show");
   p('The scores are about these clips and these players, not about every line a voice could speak.');
   p('No human recording was tested. We do not know how often people would understand a person saying the same lines.');
-  p('Not tested: the latest model with the lead sentence and no emotion tag, and Flash at other settings.');
+  p('In this game each voice was used in one way only. Other settings could give other scores.');
   p('Angry and scared were tested on different lines, so part of any gap between them can come from the lines.');
   return out;
 }
@@ -189,7 +197,7 @@ function draw(list) {
     if (b.clip) {
       const button = el('button', { textContent: 'Play' });
       button.onclick = () => play(button, b.clip);
-      return el('div', { className: 'miss' }, el('p', {}, el('b', { textContent: b.words, lang: 'hi' }), el('br'), b.text), button);
+      return el('div', { className: 'miss' }, el('p', {}, el('b', { textContent: b.words, lang: 'hi' }), el('br'), b.text), ...(b.noClip ? [] : [button])); // clips made with the unreleased model are no longer public
     }
     return el('div', { className: 'wide' }, el('table', {}, el('thead', {}, el('tr', {}, ...b.head.map((t) => el('th', { textContent: t })))),
       el('tbody', {}, ...b.rows.map((r) => el('tr', {}, ...r.map((t) => el('td', { textContent: t })))))));

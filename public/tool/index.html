@@ -12,12 +12,33 @@
 <main>
   <header><h1>Matlab Kya Tha?</h1></header>
   <p class="big">Does your AI voice sound the way you mean?</p>
+  <section id="box" aria-labelledby="boxTitle">
+    <h2 id="boxTitle">Type one line. See how its words read.</h2>
+    <form id="tryForm">
+      <label for="tryLine">A line your AI voice says, in any of the languages below</label>
+      <textarea id="tryLine" rows="1" maxlength="120">इतनी देर कहाँ लगा दी?</textarea>
+      <button id="tryGo" class="main">Check the words</button>
+    </form>
+    <p id="tryMsg" role="alert"></p>
+    <!-- This first answer came from Prism on Dec 27, 2026, so opening the page costs nothing. -->
+    <div id="tryResult" role="status">
+      <p id="tryOf">इतनी देर कहाँ लगा दी?</p>
+      <p id="trySays" class="says">The words read as <b>unfriendly</b>.</p>
+      <div class="scale" aria-hidden="true"><i id="kindBar"></i><i id="plainBar"></i><i id="unfriendlyBar"></i></div>
+      <p class="ends"><span>Kind <b id="kindIs">5%</b></span><span>Plain <b id="plainIs">25%</b></span><span>Unfriendly <b id="unfriendlyIs">70%</b></span></p>
+    </div>
+    <p>Sarvam Prism only reads the words. <b>It often misses sarcasm and hidden threats, and it can't hear the voice.</b> That's why this tool asks people.</p>
+    <div class="row"><button id="tryUse">Test this line on listeners</button></div>
+  </section>
+
+  <h2>Then test it on people</h2>
   <p>Type the lines your voice will say. Get new wording where the words give the wrong feeling. Then send one link: people listen without knowing what you changed, and you see which version they understand.</p>
   <div class="row"><button id="example">Fill in an example</button><a class="button" href="/tool/result?sample=1">See a finished test</a></div>
 
   <section id="mine" hidden><h2>Your tests on this device</h2><ul id="tests"></ul></section>
 
-  <h2>1. Your lines</h2>
+  <h2 id="yours">1. Your lines</h2>
+  <p id="added" class="warn" role="status"></p>
   <p class="told">Six lines work best. With fewer than four you only get counts. Everybody with the link hears them, so leave out names and private details. Your lines are sent to Sarvam and kept here until you delete the test.</p>
   <div class="two">
     <div><label for="lang">Language</label><select id="lang"></select></div>

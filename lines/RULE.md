@@ -33,7 +33,7 @@ A right answer should come from how the voice sounds, not from a shortcut.
 
 ## Go or stop: the lead sentence test, fixed before these clips were made
 
-The first control scored 1 of 6 lines with one listener. The same 6 lines are made again with a lead sentence plus the tag. The lead is cut off.
+After the first control with one listener, the same 6 lines are made again with a lead sentence. The lead is cut off. (Details about the unreleased voice taken out on 2026-12-29.)
 
 The first draft of this rule needed 5 of 6 lines right from one listener. We checked it and dropped it: a voice understood 70% of the time per clip would pass only 10% of the time, and a player who guesses but works out the second clip from the first would pass 11%.
 
@@ -95,9 +95,9 @@ Added on 2026-12-25, after the reading link was sent out and before anyone looke
 
 ### Settings, and what a gap between the voices means
 
-1. Flash runs at 0.6, its documented default for temperature. Sarvam's API reference says this setting controls both randomness and expressiveness, and that higher values can introduce artifacts. The latest model ignores it, so nothing is sent there. Neither value is changed after this.
-2. This sentence stands right next to the headline: "Both voices spoke the same lines after the same lead sentence, but only Sarvam's latest TTS model was also given an emotion tag, because Bulbul v4 Flash has no documented emotion tags. Flash used its default expressiveness setting (0.6), which the latest model ignores. A gap between them shows what each voice does with the controls it offers, not which voice is better at emotion by itself."
-3. Not tested: the latest model with the lead sentence and no tag, and Flash at other settings.
+1. Flash runs at 0.6, its documented default for temperature. Sarvam's API reference says this setting controls both randomness and expressiveness, and that higher values can introduce artifacts. It is not changed after this. (One detail about the unreleased voice taken out on 2026-12-29.)
+2. This sentence stands right next to the headline: "Both voices spoke the same lines after the same lead sentence. Apart from that, each was used with the controls it offers, and those are not the same. A gap between them shows what each voice does with its own controls, not which voice is better at emotion by itself." (Reworded on 2026-12-29, to take out details about the unreleased voice.)
+3. In the game each voice is used in one way only. Other settings are not tested. (Reworded on 2026-12-29, for the same reason.)
 
 ## The 12-clip check ended without a result
 
@@ -166,6 +166,12 @@ Added on 2026-12-26, before any personal listener link was sent and before anyon
 
 Counting closes at 6 PM IST on Dec 29. After that, anyone who can open the game can still play it. Those runs are kept apart and never count, with or without a personal link. A run that was started before closing stops at closing: its earlier answers stay in the results, and nothing is added.
 
+## Late play is off, and some clips are gone
+
+Added on 2026-12-29. It changes nothing about who counts.
+
+We asked Sarvam if audio made with its unreleased model may be public, and had no answer in time. So on Dec 29 we took the game's 96 clips and 24 older test clips out of this repo. The game's Bulbul v4 Flash clips went too, because taking out only the others would show which voice is which. That version went online only after counting had closed, so every counted player could hear every clip. Without them the game can't be played, so late play, described just above, is off.
+
 ## The scores of the unreleased voice are held back
 
 Added on 2026-12-29, at about 3 PM, before counting closed and before anyone opened the results. Five people had finished, which is too few for a finding. It changes no counting rule and nothing about who counts.
@@ -178,6 +184,8 @@ Sarvam asked its beta testers to keep the unreleased model to themselves for now
 We don't know how either voice scored in the game. What we do know about two listeners is written below, under "How listeners were found", and it is not split by voice. We do know how the unreleased voice did in an earlier small check with one listener, the builder. Those numbers are held back too. Sarvam gets all the numbers with our submission. The README gets the number of listeners and the counts for Flash. The earlier numbers leave the current version on the evening of Dec 29. Old versions in the project's history still have them.
 
 This is an exception to every place in this file that says we publish the results, the takes or the key.
+
+Added later the same afternoon, still before counting closed, and put online that evening: we also took out how that voice is told what to do and which settings it takes, and the lists that name its clips (nearly identical pairs, clips everyone missed). Places in this file that lost such a detail say so. The results page shows how many people played, finished and were left out, and no scores.
 
 ## The last screen says more
 

@@ -13,6 +13,7 @@ function fake(over = {}) {
     async speak(text) { log.push(['speak', text]); return btoa(unescape(encodeURIComponent(text))); },
     async hear(audio) { log.push(['hear']); return decodeURIComponent(escape(atob(audio))).replace(/[,?]/g, '।'); },
     async judge(q) { log.push(['judge', q.line]); return { lean: q.line.length / 200, same: 0.9, bad: q.line.includes('गाली') ? 0.9 : 0 }; },
+    async read(line) { log.push(['read', line]); return { kind: 0.2, unfriendly: 0.7, plain: 0.1, bad: line.includes('गाली') ? 0.9 : 0 }; },
     async reword({ line }) { log.push(['reword']); return [`${line} जी`, line, `${line}!!`, 'x']; },
     ...over };
 }
@@ -282,4 +283,18 @@ test('a delete that fails halfway can be repeated, and a mix of old and new line
   // Fine line by line and version by version, bad only when an old and a new line are heard together.
   const mixed = world({ SARVAM: fake({ judge: async ({ line }) => ({ lean: 0.5, same: 1, bad: line.includes(LINES[0].old) && line.includes(LINES[1].new) ? 0.9 : 0 }) }) });
   assert.equal((await call(mixed, 'create', { lang: 'hi-IN', voice: 'ritu_hi_conversation', people: 8, lines: LINES.slice(0, 2) })).status, 422);
+});
+
+test('the box at the top gives three answers, counts as a paid call and blocks bad lines', async () => {
+  const env = world({ TOOL_RUPEES_A_DAY: '0.02' });
+  assert.equal((await call(env, 'read', { text: 'खाना बन गया' })).text, '{"kind":0.2,"unfriendly":0.7,"plain":0.1}');
+  assert.equal((await call(env, 'read', { text: 'यह गाली है' })).status, 422);
+  assert.equal((await call(env, 'read', { text: 'खाना बन गया' })).status, 429);
+  for (const text of ['', '???', 'क'.repeat(121), null, ['खाना']]) assert.equal((await call(world(), 'read', { text })).status, 400);
+});
+
+test('every route that costs money has the tighter limit', async () => {
+  const shut = { limit: async () => ({ success: false }) }, open = { limit: async () => ({ success: true }) };
+  for (const name of ['read', 'words', 'reword', 'create', 'make']) assert.equal((await call(world({ TOOL_COSTLY: shut, TOOL_CALLS: open }), name, {})).error, 'slow down', name);
+  assert.notEqual((await call(world({ TOOL_COSTLY: shut, TOOL_CALLS: open }), 'join', {})).error, 'slow down');
 });

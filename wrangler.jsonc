@@ -25,7 +25,7 @@
     { "name": "TOOL_LISTEN", "namespace_id": "2604", "simple": { "limit": 5, "period": 60 } }, // new listeners on one test
     { "name": "TOOL_CALLS", "namespace_id": "2605", "simple": { "limit": 120, "period": 60 } },
     { "name": "TOOL_COSTLY", "namespace_id": "2603", "simple": { "limit": 60, "period": 60 } },
-    { "name": "ALL_CALLS", "namespace_id": "2602", "simple": { "limit": 600, "period": 60 } }
+    { "name": "ALL_CALLS", "namespace_id": "2602", "simple": { "limit": 120, "period": 60 } }
   ],
   // The secret GATE is set in the dashboard. Without it the site stays shut.
   // To close /tool/ at once, set TOOL_OFF to 1 in the dashboard.
@@ -33,12 +33,18 @@
   "vars": {
     "TOOL_RUPEES_A_DAY": "60",
     "TOOL_RUPEES_EACH": "12",
+    // "1" opens the game and the results page to everybody. With LATE_PLAY "0" nobody can start the game after closing.
+    "OPEN": "0",
+    // "0" stops play after closing. The game's clips are not in this repo any more.
+    "LATE_PLAY": "0",
+    // "1" keeps the scores back until Sarvam says the unreleased voice may be public.
+    "HOLD_RESULTS": "1",
     "GAME_SET": "final",
     "ROUNDS": "1",
     // Two easy Hindi questions first, and the right answer after each guess.
     "CHECK": "1",
     "REVEAL": "1",
-    // Counting closes and the results open.
+    // Counting closes. The results open too, unless HOLD_RESULTS is "1".
     "CLOSES_AT": "2026-12-29T18:00:00+05:30",
     // The reading test (?r=1) shows the final lines with no sound.
     "READ_SET": "read",

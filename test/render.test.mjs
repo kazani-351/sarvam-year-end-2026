@@ -16,7 +16,7 @@ function folder(count = 2) {
 }
 function make(dir, env = {}, args = []) {
   const r = spawnSync(process.execPath, ['--import', join(root, 'test/fake-sarvam.mjs'), join(root, 'scripts/render.mjs'), 'lines/final.json', ...args],
-    { cwd: dir, encoding: 'utf8', env: { PATH: process.env.PATH, SARVAM_API_KEY: 'fake', TTS_MODEL: 'fake-latest', CONFIRM: 'final', RETRY_MS: '1', FAKE_LOG: join(dir, 'log'), ...env } });
+    { cwd: dir, encoding: 'utf8', env: { PATH: process.env.PATH, SARVAM_API_KEY: 'fake', TTS_MODEL: 'fake-latest', FIRST_VOICE_TEXT: '({feeling}) {lead} {words}', CONFIRM: 'final', RETRY_MS: '1', FAKE_LOG: join(dir, 'log'), ...env } });
   return { ...r, all: r.stdout + r.stderr };
 }
 const key = (dir) => JSON.parse(readFileSync(join(dir, 'private/final/KEY.json'), 'utf8'));
@@ -38,14 +38,14 @@ test('each line is made in both emotions by both voices, with random names and n
   assert.equal(new Set(k.map((c) => c.line + c.voice + c.answer)).size, 8);
   assert.deepEqual(files(dir).sort(), k.map((c) => `${c.id}.m4a`).sort());
   assert.ok(k.every((c) => /^[0-9a-f]{12}$/.test(c.id)));
-  assert.doesNotMatch(r.stdout.split('retakes').at(-1), /latest|flash|happy|angry|fear/);
+  assert.doesNotMatch(r.stdout.split('retakes').at(-1), /latest|flash|happy|angry|scared/);
   const sent = readFileSync(join(dir, 'log'), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
   for (const l of final.lines.slice(0, 2)) for (const side of ['a', 'b']) {
     const mine = sent.filter((s) => s.text.includes(l.text) && s.text.includes(l[side].lead));
     assert.deepEqual(mine.map((s) => s.model).sort(), ['bulbul:v4-flash', 'fake-latest']);
     assert.ok(mine.every((s) => s.speaker === l.speaker));
     assert.equal(mine.find((s) => s.model === 'bulbul:v4-flash').text, `${l[side].lead} ${l.text}`);
-    assert.equal(mine.find((s) => s.model === 'fake-latest').text, `<${l[side].tag}>${l[side].lead} <${l[side].tag}>${l.text}`);
+    assert.equal(mine.find((s) => s.model === 'fake-latest').text, `(${l[side].feeling}) ${l[side].lead} ${l.text}`);
   }
 });
 

@@ -10,9 +10,8 @@ import { summarize } from '../src/stats.js';
 
 const PLAYERS = Number(process.argv[2] ?? 12), RUNS = Number(process.argv[3] ?? 500);
 const { lines } = JSON.parse(readFileSync(new URL('../lines/final.json', import.meta.url), 'utf8'));
-const EMOTION = { happy: 'happy', angry: 'angry', fear: 'scared' };
 const clips = lines.flatMap((l) => ['flash', 'latest'].flatMap((voice) => ['a', 'b'].map((meaning) => ({
-  id: `${l.id}-${voice}-${meaning}`, file: '', line: l.id, words: l.text, voice, meaning, lean: l.lean, emotion_a: EMOTION[l.a.tag], emotion_b: EMOTION[l.b.tag],
+  id: `${l.id}-${voice}-${meaning}`, file: '', line: l.id, words: l.text, voice, meaning, lean: l.lean, emotion_a: l.a.feeling, emotion_b: l.b.feeling,
 }))));
 let s = 20261226;
 const random = () => { s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };

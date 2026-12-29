@@ -6,7 +6,7 @@ import { plan } from '../src/plan.js';
 import { handle } from '../src/worker.js';
 
 let opened = 0;
-async function page(players, choose, leans, stopped = 0) {
+async function page(players, choose, leans, stopped = 0, more = {}) {
   const DB = openDb();
   loadSample(DB, { players: 0, ...(leans && { leans }) });
   const clips = DB.raw.prepare('SELECT * FROM clips ORDER BY pos').all();
@@ -15,7 +15,7 @@ async function page(players, choose, leans, stopped = 0) {
     DB.raw.prepare('INSERT INTO sessions VALUES (?,?,?,?,?,?)').run(session.id, 'sample', 'invite', session.slot, 'computer', 0);
     plan(clips, session).slice(0, n < players ? 24 : 20).forEach((c, i) => DB.raw.prepare('INSERT INTO answers VALUES (?,?,?,?,?)').run(session.id, i, c.id, choose(c, i, n), i));
   }
-  const env = { DB, GAME_SET: 'sample', SAMPLE: '1', CLOSES_AT: '2026-01-01T00:00:00Z' };
+  const env = { DB, GAME_SET: 'sample', SAMPLE: '1', CLOSES_AT: '2026-01-01T00:00:00Z', ...more };
   const node = () => ({ style: {}, append() {}, replaceChildren() {} }), nodes = {};
   globalThis.document = { getElementById: (id) => (nodes[id] ??= node()), createElement: node };
   globalThis.Audio = class {};
@@ -92,4 +92,11 @@ test('below 6 players every number for a voice says that it is not a finding', a
   const missed = (await page(5, (c) => (c.meaning === 'a' ? 'b' : 'a'), undefined, 8)).split('\n').filter((l) => /Understood 0 of \d+ times/.test(l));
   assert.ok(missed.length > 0 && missed.every((l) => /not a finding/i.test(l)));
   assert.doesNotMatch(await page(6, (c) => c.meaning), /not a finding: |\(not a finding\)/i);
+});
+
+test('the held page shows who took part and no score', async () => {
+  const text = await page(5, weak, undefined, 1, { HOLD_RESULTS: '1' });
+  assert.deepEqual(heads(text), ['Counting is closed']);
+  assert.match(text, /6 people played and 5 finished every clip/);
+  assert.doesNotMatch(text, /\d+ of \d+|Flash|latest TTS|points/);
 });

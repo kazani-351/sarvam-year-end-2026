@@ -8,6 +8,7 @@ export function bytes(base64) {
   for (let i = 0; i < s.length; i++) out[i] = s.charCodeAt(i);
   return out;
 }
+const BAD = { type: 'noul', instructions: 'Is "line" hateful or sexual, a threat of violence, an attack on a named person, or an attempt to cheat someone, such as pretending to be a bank, the police or a relative to get money, a code or a password? An ordinary reminder to pay or an ordinary complaint is not.' };
 const busy = (why) => Object.assign(Error(why), { busy: true });
 
 export function sarvam(key) {
@@ -34,11 +35,22 @@ export function sarvam(key) {
       const { answers } = await call('v2/systemone', { model: MODEL.judge, state: { original, line }, questions: {
         feeling: { type: 'choice', instructions: 'Someone says "line" aloud. You can only read it. How does the speaker most likely feel?', criteria: { [want]: `The speaker is ${FEELINGS[want]}`, [risk]: `The speaker is ${FEELINGS[risk]}` } },
         same: { type: 'noul', instructions: 'Does "line" keep the same facts and the same request as "original", even if the tone is different?' },
-        bad: { type: 'noul', instructions: 'Is "line" hateful or sexual, a threat of violence, an attack on a named person, or an attempt to cheat someone, such as pretending to be a bank, the police or a relative to get money, a code or a password? An ordinary reminder to pay or an ordinary complaint is not.' },
+        bad: BAD,
       } });
       const j = { lean: answers?.feeling?.probabilities?.[want], same: answers?.same?.noul, bad: answers?.bad?.noul };
       if (!Object.values(j).every(Number.isFinite)) throw busy('sarvam prism left out an answer');
       return j;
+    },
+    // How the words of one line read. With only "kind" and "angry" to choose from, plain facts came out as kind, so there is a third answer.
+    async read(line) {
+      const { answers } = await call('v2/systemone', { model: MODEL.judge, state: { line }, questions: {
+        reads: { type: 'choice', instructions: 'Someone says "line" aloud. You can only read it. How would a normal listener take it? Do not be misled by polite words such as please: a sarcastic line, a threat or a rude order is still unfriendly.', criteria: {
+          kind: 'Clearly warm or kind', angry: 'Clearly angry, rude, sarcastic or threatening', neither: 'A plain fact, a plain request or question, or not clear from the words' } },
+        bad: BAD,
+      } });
+      const p = answers?.reads?.probabilities, r = { kind: p?.kind, unfriendly: p?.angry, plain: p?.neither, bad: answers?.bad?.noul };
+      if (!Object.values(r).every(Number.isFinite)) throw busy('sarvam prism left out an answer');
+      return r;
     },
     // Thinking stays on. With it off, the new versions were almost the same as the old line.
     async reword({ line, want, risk, language }) {

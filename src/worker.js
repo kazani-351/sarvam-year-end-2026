@@ -38,7 +38,8 @@ async function openSession(body, request, env, now) {
   let session = await sessionOf(env, body.session);
   // After closing, anyone can still play, in a new 'late' run that never counts. Personal codes mean nothing then.
   const late = closed(env, now);
-  if (late && reading) return fail(403, 'closed');
+  // LATE_PLAY=0 turns that off, because the clips are no longer here.
+  if (late && (reading || env.LATE_PLAY === '0')) return fail(403, 'closed');
   const code = !late && typeof body.code === 'string' && /^[a-z0-9]{8}$/.test(body.code) ? body.code : null;
   // A second person can use the same phone with their own link. They get their own run.
   const owner = session && code ? await env.DB.prepare('SELECT code FROM runs WHERE session = ?').bind(session.id).first() : null;
@@ -57,7 +58,7 @@ async function openSession(body, request, env, now) {
     const { n } = await env.DB.prepare('SELECT COUNT(*) AS n FROM sessions WHERE set_name = ? AND link = ?').bind(set, link).first();
     // Repeat runs don't use up a place, so the four versions of the game stay evenly shared between people.
     const place = person ? (await env.DB.prepare('SELECT COUNT(DISTINCT r.code) AS n FROM runs r JOIN sessions s ON s.id = r.session WHERE s.set_name = ? AND s.link = ? AND r.code <> ?').bind(set, link, code).first()).n : n;
-    if (n >= (['public', 'read-public', 'late'].includes(link) ? MAX_PUBLIC : MAX_SESSIONS)) return fail(503, 'full');
+    if (n >= (['public', 'read-public'].includes(link) ? MAX_PUBLIC : MAX_SESSIONS)) return fail(503, 'full');
     if (person) {
       const { runs } = await env.DB.prepare('SELECT COUNT(*) AS runs FROM runs WHERE code = ?').bind(code).first();
       if (runs >= MAX_RUNS_PER_CODE) return fail(429, 'slow down');
@@ -152,6 +153,8 @@ async function results(env, now) {
   const full = new Set(started.filter((s) => s.done >= plan(clips, s, Number(env.ROUNDS ?? 1)).length).map((s) => s.id));
   const base = { closes_at: env.CLOSES_AT ?? null, sample: env.SAMPLE === '1', players: started.length, left_out: played.length - started.length, repeats: every.length - played.length, finished: full.size };
   if (!closed(env, now)) return json({ closed: false, ...base });
+  // HOLD_RESULTS=1 keeps the scores back after closing, for a voice that is not released yet.
+  if (env.HOLD_RESULTS === '1') return json({ closed: true, held: true, ...base });
   const answers = (await env.DB.prepare('SELECT a.session, a.clip, a.choice FROM answers a JOIN sessions s ON s.id = a.session WHERE s.set_name = ? AND s.link = ?').bind(env.GAME_SET, link).all()).results.filter((a) => counted.has(a.session));
   const read = await readings(env);
   const byPeople = read.readers >= MIN_READERS;
@@ -168,9 +171,9 @@ async function results(env, now) {
 export async function handle(request, env, now = Date.now()) {
   const route = `${request.method} ${new URL(request.url).pathname}`;
   try {
-    if (route === 'GET /api/results') return await results(env, now);
-    if (request.method !== 'POST') return fail(404, 'not found');
+    if (route !== 'GET /api/results' && request.method !== 'POST') return fail(404, 'not found');
     if (!(await allowed(env.ALL_CALLS, request))) return fail(429, 'slow down');
+    if (route === 'GET /api/results') return await results(env, now);
     const text = await request.text();
     if (text.length > 2000) return fail(413, 'too big');
     let body;
@@ -204,11 +207,21 @@ function keyCookie(request, env) {
 // Encoded or odd paths are never treated as open, so they can't reach a locked file.
 const isTool = (path) => /^\/tool(\/[a-z0-9/.-]*)?$/.test(path) && !path.includes('..');
 
+// Once counting is closed the results stay the same, so the database is read for them at most once a minute.
+const kept = new WeakMap();
+async function sharedResults(request, env, now = Date.now()) {
+  const last = kept.get(env.DB);
+  if (last && now - last.at < 60_000) return json(last.data);
+  const r = await handle(request, env, now);
+  if (r.ok && closed(env, now)) kept.set(env.DB, { at: now, data: await r.clone().json() });
+  return r;
+}
+
 export default {
   async fetch(request, env) {
     const { open, cookie } = keyCookie(request, env), path = new URL(request.url).pathname;
     if (!open && !isTool(path) && path !== '/style.css') return new Response('Not found', { status: 404 });
-    const answer = path.startsWith('/tool/api/') ? await tool(request, env) : path.startsWith('/api/') ? await handle(request, env) : await env.ASSETS.fetch(request);
+    const answer = path.startsWith('/tool/api/') ? await tool(request, env) : path === '/api/results' && request.method === 'GET' ? await sharedResults(request, env) : path.startsWith('/api/') ? await handle(request, env) : await env.ASSETS.fetch(request);
     const r = new Response(answer.body, answer);
     r.headers.set('referrer-policy', 'no-referrer');
     r.headers.set('x-content-type-options', 'nosniff');

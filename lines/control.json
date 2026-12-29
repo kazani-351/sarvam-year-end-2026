@@ -1,13 +1,13 @@
 {
   "set": "control",
   "voice": "kabir_hi_conversational",
-  "note": "Both versions of a line send exactly the same words. Only the emotion tag differs.",
+  "note": "Both versions of a line send exactly the same words. Without FIRST_VOICE_TEXT nothing else differs either, so use lead.json for a real test.",
   "lines": [
-    { "id": "L1", "text": "तुम आ गए!", "a": { "label": "Khushi se", "tag": "happy" }, "b": { "label": "Gusse mein", "tag": "angry" } },
-    { "id": "L2", "text": "अब बस भी करो!", "a": { "label": "Khushi se", "tag": "happy" }, "b": { "label": "Gusse mein", "tag": "angry" } },
-    { "id": "L3", "text": "ये किसने किया!", "a": { "label": "Khushi se", "tag": "happy" }, "b": { "label": "Gusse mein", "tag": "angry" } },
-    { "id": "L4", "text": "दरवाज़ा खुला है!", "a": { "label": "Khushi se", "tag": "happy" }, "b": { "label": "Darr ke", "tag": "fear" } },
-    { "id": "L5", "text": "फ़ोन की घंटी बज रही है!", "a": { "label": "Khushi se", "tag": "happy" }, "b": { "label": "Darr ke", "tag": "fear" } },
-    { "id": "L6", "text": "वो लोग आ रहे हैं!", "a": { "label": "Khushi se", "tag": "happy" }, "b": { "label": "Darr ke", "tag": "fear" } }
+    { "id": "L1", "text": "तुम आ गए!", "a": { "label": "Khushi se", "feeling": "happy" }, "b": { "label": "Gusse mein", "feeling": "angry" } },
+    { "id": "L2", "text": "अब बस भी करो!", "a": { "label": "Khushi se", "feeling": "happy" }, "b": { "label": "Gusse mein", "feeling": "angry" } },
+    { "id": "L3", "text": "ये किसने किया!", "a": { "label": "Khushi se", "feeling": "happy" }, "b": { "label": "Gusse mein", "feeling": "angry" } },
+    { "id": "L4", "text": "दरवाज़ा खुला है!", "a": { "label": "Khushi se", "feeling": "happy" }, "b": { "label": "Darr ke", "feeling": "scared" } },
+    { "id": "L5", "text": "फ़ोन की घंटी बज रही है!", "a": { "label": "Khushi se", "feeling": "happy" }, "b": { "label": "Darr ke", "feeling": "scared" } },
+    { "id": "L6", "text": "वो लोग आ रहे हैं!", "a": { "label": "Khushi se", "feeling": "happy" }, "b": { "label": "Darr ke", "feeling": "scared" } }
   ]
 }
